@@ -63,3 +63,5 @@ jobs:
       - run: npm audit --audit-level=high && (cd website && npm audit --audit-level=high)
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo install cargo-audit --locked && cargo audit --file src-tauri/Cargo.lock
+      - name: Ignored advisories must stay uncompiled
+        run: test -z "$(cargo tree -q --manifest-path src-tauri/Cargo.toml --target all -i zbus@4.4.0 2>/dev/null)"
