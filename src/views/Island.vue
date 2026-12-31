@@ -1,0 +1,205 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { api, type CalendarEvent, type Lyrics, type SystemInfo, type Track, type Transfer, type Weather } from "../services/api";
+import { clock } from "../services/format";
+import * as timers from "../services/timers";
+import { useSettings } from "../stores/settings";
+import { useActivity } from "../stores/activity";
+import { releasePage, useUpdater } from "../composables/useUpdater";
+import { openUrl } from "../services/open";
+import Icon from "../components/Icon.vue";
+import MusicPlayer from "../components/MusicPlayer.vue";
+import LyricsPanel from "../components/LyricsPanel.vue";
+import Dashboard from "../components/Dashboard.vue";
+import Timers from "../components/Timers.vue";
+import Notifications from "../components/Notifications.vue";
+
+type Tab = "music" | "lyrics" | "home" | "notes" | "timers";
+
+const settings = useSettings();
+const activity = useActivity();
+const updater = useUpdater();
+const s = computed(() => settings.value!);
+
+const track = ref<Track | null>(null);
+const receivedAt = ref(0);
+const info = ref<SystemInfo | null>(null);
+const weather = ref<Weather | null>(null);
+const events = ref<CalendarEvent[]>([]);
+const transfers = ref<Transfer[]>([]);
+const lyrics = ref<Lyrics | null>(null);
+const lyricsLoading = ref(false);
+const lyricsError = ref("");
+const expanded = ref(false);
+const pinned = ref(false);
+const tab = ref<Tab>("home");
+const now = ref(Date.now());
+const error = ref("");
+const snoozedUntil = ref(Number(localStorage.getItem("snooze")) || 0);
+
+const position = computed(() => {
+  const t = track.value;
+  if (!t) return 0;
+  const p = t.positionMs + (t.playing ? now.value - receivedAt.value : 0);
+  return t.durationMs ? Math.min(p, t.durationMs) : p;
+});
+const showUpdate = computed(() => !!updater.info.value && (updater.info.value.security || now.value > snoozedUntil.value));
+const mode = computed(() => (showUpdate.value ? "update" : expanded.value ? "open" : activity.banner ? "banner" : "compact"));
+
+const sizes = computed(() => {
+  if (mode.value === "compact") return [track.value || activity.timer.endsAt ? 300 : 210, 36];
+  if (mode.value === "banner") return [380, 84];
+  if (mode.value === "update") return [400, 250];
+  const heights: Record<Tab, number> = { music: 220, lyrics: 340, home: 300, notes: 320, timers: 280 };
+  return [430, heights[tab.value]];
+});
+
+// Grow the native window before the CSS morph, shrink it only after.
+let shrink: ReturnType<typeof setTimeout> | undefined;
+const windowSize = ref([0, 0]);
+watch([sizes, () => s.value.scale, () => s.value.style], () => {
+  const k = s.value.scale;
+  const pad = s.value.style === "notch" ? [44, 22] : [32, 30];
+  const next = [sizes.value[0] * k + pad[0], sizes.value[1] * k + pad[1]];
+  const apply = (size: number[]) => { windowSize.value = size; api.layout(size[0], size[1]).catch((e) => (error.value = String(e))); };
+  clearTimeout(shrink);
+  apply([Math.max(next[0], windowSize.value[0]), Math.max(next[1], windowSize.value[1])]);
+  shrink = setTimeout(() => apply(next), s.value.animation === "none" ? 0 : s.value.durationMs + 60);
+}, { immediate: true });
+
+function open(next?: Tab) {
+  if (next) tab.value = next;
+  else if (!expanded.value) tab.value = track.value ? "music" : "home";
+  expanded.value = true;
+}
+function close() { expanded.value = false; pinned.value = false; error.value = ""; }
+
+let hover: ReturnType<typeof setTimeout> | undefined;
+function enter() { clearTimeout(hover); if (s.value.hoverExpand) hover = setTimeout(() => open(), 180); }
+function leave() {
+  clearTimeout(hover);
+  // Stay open while the user is typing or has clicked inside.
+  if (!pinned.value) hover = setTimeout(close, 450);
+}
+
+watch(() => track.value && `${track.value.artist}\n${track.value.title}`, () => { lyrics.value = null; lyricsError.value = ""; });
+watch([tab, () => track.value?.title, expanded, () => s.value.lyricsSource, () => s.value.lyricsEnabled], async () => {
+  const t = track.value;
+  if (!expanded.value || tab.value !== "lyrics" || !t || lyrics.value) return;
+  lyricsLoading.value = true;
+  try {
+    const found = await api.lyrics(t);
+    if (track.value?.title === t.title) lyrics.value = found;
+  } catch (e) { lyricsError.value = String(e); }
+  finally { lyricsLoading.value = false; }
+});
+
+async function refreshOnline() {
+  try { weather.value = await api.weather(); } catch { weather.value = null; }
+  try { events.value = await api.events(); } catch (e) { activity.push("ILANDS", "Kalender gagal dimuat", String(e)); }
+}
+watch([() => s.value.weatherCity, () => s.value.calendarUrl], refreshOnline);
+
+function later() {
+  snoozedUntil.value = Date.now() + s.value.remindLaterHours * 3_600_000;
+  localStorage.setItem("snooze", String(snoozedUntil.value));
+}
+
+const unlisten: UnlistenFn[] = [];
+const intervals: ReturnType<typeof setInterval>[] = [];
+let lastCheck = 0;
+onMounted(async () => {
+  unlisten.push(
+    await listen<Track | null>("media", (e) => { track.value = e.payload; receivedAt.value = now.value = Date.now(); }),
+    await listen<SystemInfo>("system", (e) => (info.value = e.payload)),
+    await listen<Transfer[]>("transfers", (e) => (transfers.value = e.payload)),
+    await listen<{ app: string; title: string; body: string }>("island-notification", (e) => activity.push(e.payload.app, e.payload.title, e.payload.body)),
+    await listen("toggle-expand", () => (expanded.value ? close() : (open(), (pinned.value = true)))),
+  );
+  intervals.push(
+    setInterval(() => {
+      now.value = Date.now();
+      activity.tick(now.value, events.value);
+      if (s.value.autoUpdateCheck && now.value - lastCheck > s.value.updateIntervalHours * 3_600_000) {
+        lastCheck = now.value;
+        void updater.check(true);
+      }
+    }, 250),
+    setInterval(refreshOnline, 15 * 60_000),
+  );
+  void refreshOnline();
+});
+onUnmounted(() => { unlisten.forEach((u) => u()); intervals.forEach(clearInterval); });
+
+const tabs: [Tab, string, string][] = [["home", "home", "Beranda"], ["music", "play", "Musik"], ["lyrics", "lyrics", "Lirik"], ["notes", "bell", "Notifikasi"], ["timers", "timer", "Timer"]];
+</script>
+
+<template>
+  <div class="stage" @keydown.esc="close">
+    <div class="island" :class="[s.style, { lit: s.lighting }]" @mouseenter="enter" @mouseleave="leave"
+         :style="{ width: sizes[0] + 'px', height: sizes[1] + 'px', zoom: s.scale, '--radius': mode === 'compact' ? '18px' : '34px' }">
+      <div class="content">
+        <Transition name="fade" mode="out-in">
+          <button v-if="mode === 'compact'" key="compact" class="w-full h-full flex items-center justify-between gap-2 px-3 text-xs" @click="open(); pinned = true">
+            <template v-if="track">
+              <img v-if="track.art" :src="track.art" alt="" class="size-6 rounded-md object-cover" />
+              <span class="truncate flex-1 text-left">{{ track.title }}</span>
+              <span class="wave" :class="{ on: track.playing }"><i v-for="n in 5" :key="n" /></span>
+            </template>
+            <template v-else>
+              <span class="tabular-nums">{{ new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }}</span>
+              <span v-if="activity.timer.endsAt" class="tabular-nums" style="color: var(--accent)">⏱ {{ clock(timers.timerLeft(activity.timer, now) + 999) }}</span>
+              <span style="color: var(--muted)">{{ info?.battery != null ? Math.round(info.battery) + "%" : info && !info.online ? "offline" : "ILANDS" }}</span>
+            </template>
+            <span v-if="s.privacyIndicators && info?.micInUse" title="Mikrofon aktif" class="size-2 rounded-full bg-orange-400" />
+            <span v-if="s.privacyIndicators && info?.cameraInUse" title="Kamera aktif" class="size-2 rounded-full bg-green-500" />
+          </button>
+
+          <div v-else-if="mode === 'banner'" key="banner" class="h-full flex items-center gap-3 px-6 cursor-pointer text-xs" @click="open('notes'); pinned = true">
+            <Icon name="bell" style="color: var(--accent)" />
+            <div class="flex-1 min-w-0"><b class="block truncate">{{ activity.banner!.title }}</b><span class="block truncate" style="color: var(--muted)">{{ activity.banner!.body }}</span></div>
+            <button title="Tutup" @click.stop="activity.dismiss(activity.banner!.id)"><Icon name="close" :size="12" /></button>
+          </div>
+
+          <div v-else-if="mode === 'update'" key="update" class="h-full flex flex-col gap-2 p-5 text-xs">
+            <b class="text-base">ILANDS Update Available</b>
+            <p v-if="updater.info.value!.security" class="chip on">⚠ Pembaruan keamanan wajib. Segera pasang.</p>
+            <p>Current Version: {{ updater.info.value!.current }}<br />Latest Version: {{ updater.info.value!.latest }}</p>
+            <p>Versi baru ILANDS telah tersedia.</p>
+            <p class="flex-1 overflow-y-auto whitespace-pre-line" style="color: var(--muted)">{{ updater.info.value!.notes }}</p>
+            <div v-if="updater.progress.value !== null" class="bar"><i :style="{ width: updater.progress.value + '%' }" /></div>
+            <p v-if="updater.status.value">{{ updater.status.value }}</p>
+            <div class="flex gap-2">
+              <button class="chip on" :disabled="updater.busy.value" @click="updater.install()">Update Now</button>
+              <button v-if="!updater.info.value!.security" class="chip" @click="later">Later</button>
+              <button class="chip" @click="openUrl(releasePage)">View Changelog</button>
+            </div>
+          </div>
+
+          <div v-else key="open" class="h-full flex flex-col gap-3 px-5 pt-3 pb-3" @pointerdown="pinned = true">
+            <nav class="flex items-center gap-1">
+              <button v-for="[id, icon, label] in tabs" :key="id" class="chip" :class="{ on: tab === id }" :title="label" @click="tab = id"><Icon :name="icon" :size="13" /></button>
+              <span class="flex-1" />
+              <button class="chip" title="Pengaturan" @click="api.openSettings()"><Icon name="gear" :size="13" /></button>
+              <button class="chip" title="Ciutkan" @click="close"><Icon name="close" :size="13" /></button>
+            </nav>
+            <div class="flex-1 min-h-0 overflow-y-auto">
+              <template v-if="tab === 'music'">
+                <MusicPlayer v-if="track" :track="track" :position="position" @lyrics="tab = 'lyrics'" @error="error = $event" />
+                <p v-else class="text-xs" style="color: var(--muted)">{{ s.mediaEnabled ? "Tidak ada media yang diputar. Putar lagu di Spotify atau pemutar lain." : "Pemutar musik dinonaktifkan di Pengaturan." }}</p>
+              </template>
+              <LyricsPanel v-else-if="tab === 'lyrics' && track && s.lyricsEnabled && s.lyricsSource !== 'off'" :lyrics="lyrics" :position="position + s.lyricsOffsetMs"
+                           :loading="lyricsLoading" :error="lyricsError" @seek="api.media('seek', $event).catch((e) => (error = String(e)))" />
+              <p v-else-if="tab === 'lyrics'" class="text-xs" style="color: var(--muted)">{{ track ? "Lirik dinonaktifkan di Pengaturan." : "Putar lagu untuk melihat lirik." }}</p>
+              <Dashboard v-else-if="tab === 'home'" :info="info" :weather="weather" :events="events" :transfers="transfers" :now="now" @error="error = $event" />
+              <Notifications v-else-if="tab === 'notes'" />
+              <Timers v-else :now="now" />
+            </div>
+            <p v-if="error" class="text-[11px] truncate" style="color: var(--accent)" :title="error">{{ error }}</p>
+          </div>
+        </Transition>
+      </div>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,17 @@
+# Repackages the official .deb built by CI. VERSION is set by the release workflow.
+pkgname=ilands
+pkgver=${VERSION:-1.0.0}
+pkgrel=1
+pkgdesc="Dynamic Island for the desktop"
+arch=('x86_64')
+url="https://github.com/RafaelSitompoel/-ILANDS-Dekstop"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator')
+optdepends=('brightnessctl: change screen brightness' 'libpulse: volume and microphone status' 'networkmanager: Wi-Fi name')
+source=("ilands.deb")
+sha256sums=('SKIP') # the file is produced by the same CI run
+options=('!strip')
+
+package() {
+  bsdtar -xf "$srcdir"/data.tar.* -C "$pkgdir"
+}

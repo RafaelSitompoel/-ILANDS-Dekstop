@@ -1,0 +1,126 @@
+# Push a tag such as v1.0.0 to build every installer and publish one release.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag must match the app version
+        run: test "v$(jq -r .version src-tauri/tauri.conf.json)" = "$GITHUB_REF_NAME"
+      - name: The update signing key must be configured
+        env: { KEY: "${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}" }
+        run: test -n "$KEY" || { echo "::error::Add the TAURI_SIGNING_PRIVATE_KEY secret (docs/RELEASING.md)"; exit 1; }
+      - run: gh release create "$GITHUB_REF_NAME" --draft --title "ILANDS $GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }
+
+  build:
+    needs: create
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc, bundles: nsis }
+          - { name: windows-x86, os: windows-latest, target: i686-pc-windows-msvc, bundles: nsis }
+          - { name: macos-intel, os: macos-latest, target: x86_64-apple-darwin, bundles: "app,dmg" }
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin, bundles: "app,dmg" }
+          - { name: linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, bundles: "deb,rpm,appimage" }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev patchelf rpm
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "${{ matrix.target }}" }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm ci
+      - name: Enable Apple signing and notarization when secrets exist
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              { echo "$v<<END_OF_VALUE"; printenv "$v"; echo END_OF_VALUE; } >> "$GITHUB_ENV"
+            done
+          else
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+          fi
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseDraft: true
+          includeUpdaterJson: true
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with: { name: deb, path: "src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb" }
+
+  arch:
+    needs: build
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - run: pacman -Syu --noconfirm git github-cli
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: deb, path: dl }
+      - run: |
+          cp dl/*.deb packaging/arch/ilands.deb
+          useradd -m builder && chown -R builder packaging/arch
+          cd packaging/arch && su builder -c "VERSION=${GITHUB_REF_NAME#v} makepkg --nodeps"
+          gh release upload "$GITHUB_REF_NAME" *.pkg.tar.zst -R "$GITHUB_REPOSITORY"
+        env: { GH_TOKEN: "${{ github.token }}" }
+
+  flatpak:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: deb, path: dl }
+      - run: |
+          sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          cp dl/*.deb packaging/flatpak/ilands.deb
+          flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build packaging/flatpak/app.ilands.desktop.yml
+          flatpak build-bundle repo "ILANDS_${GITHUB_REF_NAME#v}.flatpak" app.ilands.desktop
+          gh release upload "$GITHUB_REF_NAME" *.flatpak
+        env: { GH_TOKEN: "${{ github.token }}" }
+
+  publish:
+    needs: [build, arch, flatpak]
+    # Arch and Flatpak are extras: publish as long as every Tauri build succeeded.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          mkdir assets && cd assets
+          gh release download "$GITHUB_REF_NAME"
+          # "[security]" in the release notes makes the update mandatory in the app.
+          if gh release view "$GITHUB_REF_NAME" --json body -q .body | grep -qi '\[security\]'; then security=true; else security=false; fi
+          notes=$(gh release view "$GITHUB_REF_NAME" --json body -q .body)
+          jq --argjson s "$security" --arg n "$notes" '.security=$s | .notes=$n' latest.json > l && mv l latest.json
+          sha256sum -- * > ../SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" latest.json ../SHA256SUMS --clobber
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

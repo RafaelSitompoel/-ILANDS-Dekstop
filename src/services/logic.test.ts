@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { activeLine, bytes, clock } from "./format";
+import * as t from "./timers";
+import { sections } from "../settings/schema";
+
+describe("format", () => {
+  it("formats time and sizes", () => {
+    expect(clock(126_000)).toBe("2:06");
+    expect(clock(3_600_000)).toBe("1:00:00");
+    expect(bytes(1536)).toBe("1.5 KB");
+  });
+  it("finds the sung lyric line", () => {
+    const lines = [{ timeMs: 10, text: "a" }, { timeMs: 20, text: "b" }];
+    expect([0, 10, 19, 20, 99].map((p) => activeLine(lines, p))).toEqual([-1, 0, 0, 1, 1]);
+  });
+});
+
+describe("timers", () => {
+  it("pauses and resumes without drift", () => {
+    const paused = t.pauseTimer(t.startTimer(5000, 1000), 3000);
+    expect(paused.remaining).toBe(3000);
+    expect(t.timerLeft(t.resumeTimer(paused, 10_000), 11_000)).toBe(2000);
+  });
+  it("accumulates stopwatch laps", () => {
+    let s = t.toggleStopwatch(t.zero(), 100);
+    s = t.toggleStopwatch(s, 400);
+    s = t.toggleStopwatch(s, 1000);
+    expect(t.stopwatchValue(s, 1200)).toBe(500);
+  });
+});
+
+describe("settings center", () => {
+  it("has all 16 categories with unique keys", () => {
+    expect(sections).toHaveLength(16);
+    const keys = sections.flatMap((s) => s.fields.map((f) => f.key));
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});

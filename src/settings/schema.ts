@@ -1,0 +1,94 @@
+/** Declarative description of the 16 settings categories. */
+import type { Capabilities, Settings } from "../services/api";
+
+export interface Field {
+  key: keyof Settings;
+  label: string;
+  type: "toggle" | "select" | "range" | "number" | "text" | "color" | "url" | "shortcut" | "monitor";
+  hint?: string;
+  options?: [string, string][];
+  min?: number;
+  max?: number;
+  step?: number;
+  needs?: Exclude<keyof Capabilities, "os">;
+}
+export interface Section { title: string; note?: string; fields: Field[] }
+
+const toggle = (key: keyof Settings, label: string, hint?: string): Field => ({ key, label, type: "toggle", hint });
+const range = (key: keyof Settings, label: string, min: number, max: number, step: number): Field => ({ key, label, type: "range", min, max, step });
+const select = (key: keyof Settings, label: string, options: [string, string][]): Field => ({ key, label, type: "select", options });
+
+export const sections: Section[] = [
+  { title: "Umum", fields: [
+    toggle("alwaysOnTop", "Selalu di atas"),
+    toggle("hoverExpand", "Buka saat kursor diarahkan"),
+    { key: "weatherCity", label: "Kota cuaca", type: "text", hint: "Kosongkan untuk mematikan cuaca" },
+    { key: "calendarUrl", label: "Alamat kalender (.ics)", type: "url", hint: "https:// atau webcal://. Acara berulang belum didukung." },
+    { key: "reminderLeadMin", label: "Ingatkan sebelum acara (menit)", type: "number", min: 0, max: 1440 },
+  ] },
+  { title: "Tampilan", fields: [
+    select("theme", "Tema", [["dark", "Gelap"], ["light", "Terang"], ["system", "Ikuti sistem"]]),
+    { key: "accent", label: "Warna aksen", type: "color" },
+    select("style", "Bentuk", [["notch", "Notch menempel"], ["capsule", "Kapsul melayang"]]),
+    range("scale", "Ukuran", 0.75, 1.5, 0.05),
+  ] },
+  { title: "Posisi Island", fields: [
+    select("position", "Posisi", [["center", "Tengah"], ["left", "Kiri"], ["right", "Kanan"]]),
+    range("offsetX", "Geser horizontal", -1000, 1000, 5),
+    range("offsetY", "Jarak dari atas", 0, 200, 1),
+  ] },
+  { title: "Animasi", fields: [
+    select("animation", "Gaya animasi", [["spring", "Spring"], ["smooth", "Halus"], ["none", "Tanpa animasi"]]),
+    range("durationMs", "Durasi (ms)", 100, 1500, 20),
+  ] },
+  { title: "Efek Kaca", note: "Blur desktop asli hanya tersedia di macOS (bentuk kapsul). Di Windows dan Linux dipakai transparansi dengan gradasi.", fields: [
+    range("opacity", "Opasitas", 0.3, 1, 0.05),
+    range("blur", "Blur", 0, 60, 1),
+    toggle("lighting", "Pencahayaan dinamis"),
+  ] },
+  { title: "Musik", note: "Windows: semua pemutar yang memakai kontrol media sistem. Linux: pemutar MPRIS. macOS: Spotify dan Music.", fields: [
+    toggle("mediaEnabled", "Pemutar musik"),
+  ] },
+  { title: "Spotify", note: "Opsional. Untuk perangkat Spotify lain. Buat aplikasi di dashboard Spotify dengan Redirect URI http://127.0.0.1:43821/callback. Kontrol pemutaran butuh Premium.", fields: [
+    { key: "spotifyClientId", label: "Spotify Client ID", type: "text" },
+  ] },
+  { title: "Lirik", note: "API Spotify tidak menyediakan lirik. Sumbernya LRCLIB (basis data komunitas) atau file .lrc Anda.", fields: [
+    toggle("lyricsEnabled", "Tampilkan lirik"),
+    select("lyricsSource", "Sumber", [["lrclib", "File lokal lalu LRCLIB"], ["local", "Hanya file lokal"], ["off", "Mati"]]),
+    { key: "lyricsFolder", label: "Folder file .lrc", type: "text", hint: "Nama file: Artis - Judul.lrc" },
+    range("lyricsOffsetMs", "Koreksi waktu (ms)", -5000, 5000, 100),
+  ] },
+  { title: "Notifikasi", fields: [
+    toggle("notificationsEnabled", "Notifikasi di island"),
+    toggle("notificationSound", "Suara"),
+    { key: "notificationHistory", label: "Jumlah riwayat", type: "number", min: 0, max: 500 },
+    { ...toggle("notificationCapture", "Tampilkan notifikasi aplikasi lain", "Khusus Linux. Mulai ulang ILANDS setelah diaktifkan."), needs: "notificationCapture" },
+  ] },
+  { title: "Pemantauan Sistem", fields: [
+    toggle("systemEnabled", "Pantau CPU, RAM, baterai, jaringan"),
+    { key: "refreshSecs", label: "Interval (detik)", type: "number", min: 1, max: 60 },
+  ] },
+  { title: "Pintasan Keyboard", note: "Klik kolom lalu tekan kombinasi. Backspace untuk menghapus. Di Wayland, pintasan global bisa tidak bekerja.", fields: [
+    { key: "shortcutToggle", label: "Sembunyikan / tampilkan", type: "shortcut" },
+    { key: "shortcutExpand", label: "Buka / ciutkan", type: "shortcut" },
+    { key: "shortcutPlay", label: "Putar / jeda", type: "shortcut" },
+  ] },
+  { title: "Startup", fields: [
+    toggle("autostart", "Jalankan saat login"),
+    toggle("startHidden", "Mulai tersembunyi", "Tampilkan lewat ikon tray atau pintasan."),
+  ] },
+  { title: "Multi-Monitor", fields: [{ key: "monitor", label: "Tampilkan di", type: "monitor" }] },
+  { title: "Privasi", note: "Fitur yang membaca data aplikasi lain mati secara bawaan. Semua diproses di komputer Anda.", fields: [
+    toggle("clipboardWatch", "Notifikasi clipboard"),
+    toggle("downloadsWatch", "Pantau folder Unduhan", "Ukuran yang terunduh, tanpa persentase."),
+    toggle("screenshotWatch", "Notifikasi screenshot"),
+    toggle("appLaunchWatch", "Notifikasi aplikasi dibuka"),
+    { ...toggle("privacyIndicators", "Indikator mikrofon dan kamera"), needs: "privacyIndicators" },
+  ] },
+  { title: "Pembaruan", fields: [
+    toggle("autoUpdateCheck", "Periksa otomatis"),
+    { key: "updateIntervalHours", label: "Interval (jam)", type: "number", min: 1, max: 168 },
+    { key: "remindLaterHours", label: "Ingatkan lagi setelah (jam)", type: "number", min: 1, max: 168 },
+  ] },
+  { title: "Tentang", fields: [] },
+];
