@@ -12,9 +12,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tag must match the app version
         run: test "v$(jq -r .version src-tauri/tauri.conf.json)" = "$GITHUB_REF_NAME"
-      - name: The update signing key must be configured
-        env: { KEY: "${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}" }
-        run: test -n "$KEY" || { echo "::error::Add the TAURI_SIGNING_PRIVATE_KEY secret (docs/RELEASING.md)"; exit 1; }
       - run: gh release create "$GITHUB_REF_NAME" --draft --title "ILANDS $GITHUB_REF_NAME" --generate-notes
         env: { GH_TOKEN: "${{ github.token }}" }
 
@@ -61,6 +58,22 @@ jobs:
           else
             echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
           fi
+      # Without the key the installers are still built, but this release carries no auto-update manifest.
+      - name: Check for the update signing key
+        id: signing
+        shell: bash
+        env: { KEY: "${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}" }
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "extra=" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No TAURI_SIGNING_PRIVATE_KEY secret; skipping update signatures"
+            echo '{"bundle":{"createUpdaterArtifacts":false}}' > unsigned.json
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "extra=--config src-tauri/unsigned.json" >> "$GITHUB_OUTPUT"
+            mv unsigned.json src-tauri/unsigned.json
+          fi
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -69,8 +82,8 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseDraft: true
-          includeUpdaterJson: true
-          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+          includeUpdaterJson: ${{ steps.signing.outputs.enabled }}
+          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} ${{ steps.signing.outputs.extra }}
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with: { name: deb, path: "src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb" }
@@ -118,9 +131,12 @@ jobs:
           mkdir assets && cd assets
           gh release download "$GITHUB_REF_NAME"
           # "[security]" in the release notes makes the update mandatory in the app.
-          if gh release view "$GITHUB_REF_NAME" --json body -q .body | grep -qi '\[security\]'; then security=true; else security=false; fi
-          notes=$(gh release view "$GITHUB_REF_NAME" --json body -q .body)
-          jq --argjson s "$security" --arg n "$notes" '.security=$s | .notes=$n' latest.json > l && mv l latest.json
+          if [ -f latest.json ]; then
+            notes=$(gh release view "$GITHUB_REF_NAME" --json body -q .body)
+            if echo "$notes" | grep -qi '\[security\]'; then security=true; else security=false; fi
+            jq --argjson s "$security" --arg n "$notes" '.security=$s | .notes=$n' latest.json > l && mv l latest.json
+            gh release upload "$GITHUB_REF_NAME" latest.json --clobber
+          fi
           sha256sum -- * > ../SHA256SUMS
-          gh release upload "$GITHUB_REF_NAME" latest.json ../SHA256SUMS --clobber
+          gh release upload "$GITHUB_REF_NAME" ../SHA256SUMS --clobber
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
