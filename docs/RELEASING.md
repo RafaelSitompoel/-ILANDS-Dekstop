@@ -14,7 +14,9 @@ Ganti kunci kapan saja sebelum rilis pertama: `npx tauri signer generate -w ilan
 ## Setiap rilis
 
 1. Samakan versi di `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, dan `package.json`.
-2. `git tag v1.0.0 && git push origin v1.0.0`
+2. Buka **Actions > Release > Run workflow** (atau `git tag v1.0.0 && git push origin v1.0.0`).
 3. Workflow membangun semua installer, `latest.json`, dan `SHA256SUMS`, lalu menerbitkan rilis.
 
 Tulis `[security]` di catatan draft rilis (sebelum job publish) untuk menandai update wajib.
+
+Tanpa secret kunci, installer tetap dibuat tetapi rilis itu tidak memiliki `latest.json` (tidak ada update otomatis ke versi tersebut).

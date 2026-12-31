@@ -1,19 +1,27 @@
-# Push a tag such as v1.0.0 to build every installer and publish one release.
+# Run from the Actions tab (or push a tag such as v1.0.0) to build every installer and publish one release.
 name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
   create:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - name: Tag must match the app version
-        run: test "v$(jq -r .version src-tauri/tauri.conf.json)" = "$GITHUB_REF_NAME"
-      - run: gh release create "$GITHUB_REF_NAME" --draft --title "ILANDS $GITHUB_REF_NAME" --generate-notes
-        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: The tag comes from the app version
+        id: version
+        run: |
+          tag="v$(jq -r .version src-tauri/tauri.conf.json)"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$tag" = "$GITHUB_REF_NAME"; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Create a draft release
+        run: gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "ILANDS $TAG" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.version.outputs.tag }}" }
 
   build:
     needs: create
@@ -80,7 +88,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
+          tagName: ${{ needs.create.outputs.tag }}
           releaseDraft: true
           includeUpdaterJson: ${{ steps.signing.outputs.enabled }}
           args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} ${{ steps.signing.outputs.extra }}
@@ -89,7 +97,7 @@ jobs:
         with: { name: deb, path: "src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb" }
 
   arch:
-    needs: build
+    needs: [create, build]
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     steps:
@@ -100,12 +108,12 @@ jobs:
       - run: |
           cp dl/*.deb packaging/arch/ilands.deb
           useradd -m builder && chown -R builder packaging/arch
-          cd packaging/arch && su builder -c "VERSION=${GITHUB_REF_NAME#v} makepkg --nodeps"
-          gh release upload "$GITHUB_REF_NAME" *.pkg.tar.zst -R "$GITHUB_REPOSITORY"
-        env: { GH_TOKEN: "${{ github.token }}" }
+          cd packaging/arch && su builder -c "VERSION=${TAG#v} makepkg --nodeps"
+          gh release upload "$TAG" *.pkg.tar.zst -R "$GITHUB_REPOSITORY"
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ needs.create.outputs.tag }}" }
 
   flatpak:
-    needs: build
+    needs: [create, build]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -116,27 +124,27 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           cp dl/*.deb packaging/flatpak/ilands.deb
           flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build packaging/flatpak/app.ilands.desktop.yml
-          flatpak build-bundle repo "ILANDS_${GITHUB_REF_NAME#v}.flatpak" app.ilands.desktop
-          gh release upload "$GITHUB_REF_NAME" *.flatpak
-        env: { GH_TOKEN: "${{ github.token }}" }
+          flatpak build-bundle repo "ILANDS_${TAG#v}.flatpak" app.ilands.desktop
+          gh release upload "$TAG" *.flatpak
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ needs.create.outputs.tag }}" }
 
   publish:
-    needs: [build, arch, flatpak]
+    needs: [create, build, arch, flatpak]
     # Arch and Flatpak are extras: publish as long as every Tauri build succeeded.
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", TAG: "${{ needs.create.outputs.tag }}" }
         run: |
           mkdir assets && cd assets
-          gh release download "$GITHUB_REF_NAME"
+          gh release download "$TAG"
           # "[security]" in the release notes makes the update mandatory in the app.
           if [ -f latest.json ]; then
-            notes=$(gh release view "$GITHUB_REF_NAME" --json body -q .body)
+            notes=$(gh release view "$TAG" --json body -q .body)
             if echo "$notes" | grep -qi '\[security\]'; then security=true; else security=false; fi
             jq --argjson s "$security" --arg n "$notes" '.security=$s | .notes=$n' latest.json > l && mv l latest.json
-            gh release upload "$GITHUB_REF_NAME" latest.json --clobber
+            gh release upload "$TAG" latest.json --clobber
           fi
           sha256sum -- * > ../SHA256SUMS
-          gh release upload "$GITHUB_REF_NAME" ../SHA256SUMS --clobber
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          gh release upload "$TAG" ../SHA256SUMS --clobber
+          gh release edit "$TAG" --draft=false --latest
