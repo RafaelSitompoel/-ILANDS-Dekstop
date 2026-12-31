@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { activeLine, bytes, clock } from "./format";
 import * as t from "./timers";
 import { sections } from "../settings/schema";
+import { persistable } from "../stores/activity";
 
 describe("format", () => {
   it("formats time and sizes", () => {
@@ -34,5 +35,12 @@ describe("settings center", () => {
     expect(sections).toHaveLength(16);
     const keys = sections.flatMap((s) => s.fields.map((f) => f.key));
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("privacy", () => {
+  it("never writes clipboard previews to disk", () => {
+    const note = (app: string) => ({ id: 1, app, title: "t", body: "b", at: 0 });
+    expect(persistable([note("Clipboard"), note("ChatApp")]).map((n) => n.app)).toEqual(["ChatApp"]);
   });
 });

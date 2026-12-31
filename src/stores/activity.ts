@@ -15,6 +15,9 @@ function store(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or blocked */ }
 }
 
+/** Clipboard previews can hold secrets, so they stay in memory only. */
+export const persistable = (notes: Note[]) => notes.filter((n) => n.app !== "Clipboard");
+
 function beep() {
   const ctx = new AudioContext();
   const osc = ctx.createOscillator();
@@ -50,7 +53,7 @@ export const useActivity = defineStore("activity", {
       if (!s?.notificationsEnabled) return;
       const note = { id: Date.now() + Math.random(), app, title, body, at: Date.now() };
       this.history = [note, ...this.history].slice(0, s.notificationHistory);
-      store("history", this.history);
+      store("history", persistable(this.history));
       this.banner = note;
       if (s.notificationSound) beep();
       setTimeout(() => { if (this.banner?.id === note.id) this.banner = null; }, 6000);
@@ -65,7 +68,7 @@ export const useActivity = defineStore("activity", {
     dismiss(id: number) {
       this.history = this.history.filter((n) => n.id !== id);
       if (this.banner?.id === id) this.banner = null;
-      store("history", this.history);
+      store("history", persistable(this.history));
     },
     clear() { this.history = []; this.banner = null; store("history", []); },
     addReminder(title: string, at: number) {
