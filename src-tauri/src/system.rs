@@ -84,6 +84,7 @@ pub async fn online() -> bool {
     matches!(tokio::time::timeout(std::time::Duration::from_secs(2), connect).await, Ok(Ok(_)))
 }
 
+#[cfg(any(target_os = "linux", test))]
 pub fn first_percent(text: &str) -> Option<u8> {
     let end = text.find('%')?;
     let digits: String = text[..end].chars().rev().take_while(char::is_ascii_digit).collect();
