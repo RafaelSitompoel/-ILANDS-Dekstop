@@ -236,13 +236,13 @@ function swipe(e: WheelEvent) {
             <button class="arrow right-2" title="Halaman berikutnya" @click="step(1)">›</button>
             <header class="flex items-center gap-2 text-xs">
               <b class="text-[15px]">{{ tabs.find(([id]) => id === tab)![1] }}</b>
-              <button title="Pengaturan" class="ml-1" style="color: var(--muted)" @click="api.openSettings().catch((e) => (error = String(e)))"><Icon name="gear" :size="14" /></button>
-              <button title="Ciutkan" style="color: var(--muted)" @click="close"><Icon name="close" :size="11" /></button>
               <span class="flex-1" />
               <span v-if="countdown" class="tabular-nums" style="color: #ff9f0a">{{ countdown }}</span>
               <b class="tabular-nums text-[15px]">{{ new Date(now).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) }}</b>
               <span v-if="track?.playing" class="wave on"><i v-for="n in 4" :key="n" /></span>
               <Ring v-else :value="done" :size="16" />
+              <button title="Pengaturan" class="ml-2" style="color: var(--muted)" @click="api.openSettings().catch((e) => (error = String(e)))"><Icon name="gear" :size="14" /></button>
+              <button title="Ciutkan" style="color: var(--muted)" @click="close"><Icon name="close" :size="11" /></button>
             </header>
             <div class="flex-1 min-h-0 overflow-y-auto">
               <template v-if="tab === 'music'">

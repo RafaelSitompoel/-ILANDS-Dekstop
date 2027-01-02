@@ -52,7 +52,7 @@ xdotool mouseup 1; sleep 2; kill $DRAG
 grep -q 'laporan.pdf' "$SHELF" || fail "dropped file is not on the shelf"
 echo "ok: shelf"; shot shelf
 # Close the island (the x button on the shelf page), then open it again by hovering.
-click 515 21; xdotool mousemove 100 600; sleep 1
+click 826 21; xdotool mousemove 100 600; sleep 1
 
 xdotool mousemove 640 16; sleep 2.5; shot expanded
 geometry | tee "$SHOTS/expanded.txt"
@@ -99,7 +99,7 @@ xdotool key ctrl+alt+n; sleep 2
 xdotool type --delay 30 "Catatan dari tes"; sleep 1
 shot note
 # The gear on the memo page opens Settings.
-click 530 21; sleep 4
+click 801 21; sleep 4
 SETTINGS=$(xdotool search --onlyvisible --name '^Atol Settings$' | head -1) || fail "settings window did not open"
 xdotool windowmove "$SETTINGS" 0 0; sleep 1
 import -window root -crop 900x640+0+0 "$SHOTS/settings.png"
