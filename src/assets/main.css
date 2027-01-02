@@ -35,6 +35,11 @@ input[type="range"], input[type="checkbox"] { padding: 0; }
 .chip { background: var(--chip); border-radius: 10px; padding: 4px 10px; font-size: 12px; }
 .chip.on { background: var(--accent); color: #fff; }
 
+.arrow { position: absolute; top: 50%; color: var(--muted); font-size: 18px; padding: 0 3px; }
+.dot { width: 5px; height: 5px; border-radius: 9px; background: var(--chip); transition: width var(--dur) var(--ease); }
+.dot.on { width: 14px; background: var(--fg); }
+textarea { outline-offset: -2px !important; }
+
 .fade-enter-active, .fade-leave-active { transition: opacity calc(var(--dur) * .5), transform calc(var(--dur) * .5); }
 .fade-enter-from { opacity: 0; transform: translateY(-6px) scale(.97); }
 .fade-leave-to { opacity: 0; transform: translateY(4px); }

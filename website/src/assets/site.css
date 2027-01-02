@@ -7,7 +7,22 @@ h2 { font-size: 1.875rem; font-weight: 700; margin-bottom: 1.25rem; }
 section { padding: 3.5rem 0; }
 .btn { display: inline-block; border-radius: 999px; padding: .65rem 1.3rem; background: #ff7a45; color: #1a0b05; font-weight: 600; }
 details summary { cursor: pointer; font-weight: 600; }
-.demo { margin: 0 auto; background: #000; border-radius: 0 0 36px 36px; overflow: hidden; width: 230px; height: 38px;
-  transition: width .5s cubic-bezier(.32,1.35,.45,1), height .5s cubic-bezier(.32,1.35,.45,1); }
-.demo.open { width: min(430px, 100%); height: 200px; }
-@media (prefers-reduced-motion: reduce) { .demo { transition: none; } html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+.desk { height: 300px; border-radius: 24px; overflow: hidden; border: 1px solid rgb(255 255 255 / .09);
+  background: radial-gradient(90% 70% at 20% 100%, #ff7a45 0%, transparent 60%), linear-gradient(170deg, #12083f, #3a1fb8 60%, #7b5ce6); }
+.desk.lyrics { background: radial-gradient(80% 70% at 80% 100%, #e0408a 0%, transparent 60%), linear-gradient(170deg, #17062e, #51208f); }
+.desk.notes { background: radial-gradient(80% 70% at 50% 110%, #ffc15e 0%, transparent 60%), linear-gradient(170deg, #0b1f3a, #1f5f8b); }
+.desk.widgets { background: radial-gradient(80% 70% at 10% 100%, #25c7a0 0%, transparent 60%), linear-gradient(170deg, #07142b, #23408f); }
+.isle { margin: 0 auto; width: 150px; height: 30px; background: #000; border-radius: 0 0 16px 16px; overflow: hidden; box-shadow: 0 10px 30px rgb(0 0 0 / .4);
+  transition: width .6s cubic-bezier(.32,1.35,.45,1), height .6s cubic-bezier(.32,1.35,.45,1), border-radius .6s; }
+.isle.open { width: min(380px, 92%); height: 200px; border-radius: 0 0 34px 34px; }
+.inner { height: 200px; padding: 20px 24px; display: flex; flex-direction: column; justify-content: center; gap: 12px; font-size: 14px; text-align: left; opacity: 0; transition: opacity .25s; }
+.isle.open .inner { opacity: 1; transition-delay: .2s; }
+.art { width: 48px; height: 48px; border-radius: 12px; background: linear-gradient(135deg, #ff7a45, #7b2ff7); }
+.line { height: 5px; border-radius: 9px; background: rgb(255 255 255 / .15); } .line i { display: block; height: 100%; border-radius: 9px; background: #fff; }
+.pad { background: rgb(255 255 255 / .09); border-radius: 14px; padding: 10px 12px; }
+.pill { background: rgb(255 255 255 / .1); border-radius: 99px; padding: 3px 12px; } .pill.hot { background: #ff7a45; }
+.dim { opacity: .45; } .accent { color: #ff7a45; }
+.headline { font-size: clamp(2.6rem, 8vw, 5.2rem); line-height: 1.02; letter-spacing: -.035em; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .isle, .inner { transition: none; } }

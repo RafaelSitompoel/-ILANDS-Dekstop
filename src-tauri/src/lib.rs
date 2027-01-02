@@ -51,6 +51,8 @@ pub(crate) fn show_settings(app: &AppHandle) -> Result<(), String> {
         .title("ILANDS Settings")
         .inner_size(900.0, 640.0)
         .min_inner_size(640.0, 480.0)
+        // Matches the dark theme, so there is no white flash while the page loads.
+        .background_color(tauri::window::Color(8, 8, 10, 255))
         .build()
         .map(drop)
         .map_err(|e| e.to_string())
@@ -60,7 +62,7 @@ fn register_shortcuts(app: &AppHandle, s: &Settings) -> Result<(), String> {
     let shortcuts = app.global_shortcut();
     shortcuts.unregister_all().map_err(|e| e.to_string())?;
     let mut failed = Vec::new();
-    for (keys, action) in [(&s.shortcut_toggle, "toggle"), (&s.shortcut_expand, "expand"), (&s.shortcut_play, "play")] {
+    for (keys, action) in [(&s.shortcut_toggle, "toggle"), (&s.shortcut_expand, "expand"), (&s.shortcut_play, "play"), (&s.shortcut_note, "note")] {
         if keys.is_empty() {
             continue;
         }
@@ -71,6 +73,12 @@ fn register_shortcuts(app: &AppHandle, s: &Settings) -> Result<(), String> {
             match action {
                 "toggle" => toggle_island(app),
                 "expand" => drop(app.emit("toggle-expand", ())),
+                "note" => {
+                    if let Some(w) = app.get_webview_window("island") {
+                        let _ = w.show().and_then(|_| w.set_focus());
+                        let _ = w.emit("open-note", ());
+                    }
+                }
                 _ => drop(tauri::async_runtime::spawn(media::control(media::Action::PlayPause))),
             }
         });
@@ -98,7 +106,8 @@ pub(crate) fn apply(app: &AppHandle, s: &Settings, old: Option<&Settings>) -> Re
         }
     }
     let changed = old.is_none_or(|o| {
-        (&o.shortcut_toggle, &o.shortcut_expand, &o.shortcut_play) != (&s.shortcut_toggle, &s.shortcut_expand, &s.shortcut_play)
+        (&o.shortcut_toggle, &o.shortcut_expand, &o.shortcut_play, &o.shortcut_note)
+            != (&s.shortcut_toggle, &s.shortcut_expand, &s.shortcut_play, &s.shortcut_note)
     });
     if changed {
         register_shortcuts(app, s)?;
@@ -240,7 +249,14 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .tooltip("ILANDS")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "toggle" => toggle_island(app),
-            "settings" => drop(show_settings(app)),
+            "settings" => {
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    if let Err(e) = show_settings(&app) {
+                        eprintln!("ilands: {e}");
+                    }
+                });
+            }
             "quit" => app.exit(0),
             _ => {}
         });

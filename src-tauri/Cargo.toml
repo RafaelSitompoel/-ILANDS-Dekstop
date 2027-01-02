@@ -1,6 +1,6 @@
 [package]
 name = "ilands"
-version = "1.0.0"
+version = "1.0.1"
 description = "ILANDS - Dynamic Island for the desktop"
 authors = ["Rafael Sitompul"]
 license = "MIT"

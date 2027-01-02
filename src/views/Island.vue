@@ -14,8 +14,10 @@ import LyricsPanel from "../components/LyricsPanel.vue";
 import Dashboard from "../components/Dashboard.vue";
 import Timers from "../components/Timers.vue";
 import Notifications from "../components/Notifications.vue";
+import Notes from "../components/Notes.vue";
+import WidgetCard from "../components/WidgetCard.vue";
 
-type Tab = "music" | "lyrics" | "home" | "notes" | "timers";
+type Tab = "home" | "music" | "lyrics" | "widgets" | "memo" | "notes" | "timers";
 
 const settings = useSettings();
 const activity = useActivity();
@@ -36,6 +38,7 @@ const pinned = ref(false);
 const tab = ref<Tab>("home");
 const now = ref(Date.now());
 const error = ref("");
+const memo = ref<InstanceType<typeof Notes>>();
 const snoozedUntil = ref(Number(localStorage.getItem("snooze")) || 0);
 
 const position = computed(() => {
@@ -51,7 +54,7 @@ const sizes = computed(() => {
   if (mode.value === "compact") return [track.value || activity.timer.endsAt ? 300 : 210, 36];
   if (mode.value === "banner") return [380, 84];
   if (mode.value === "update") return [400, 250];
-  const heights: Record<Tab, number> = { music: 220, lyrics: 340, home: 300, notes: 320, timers: 280 };
+  const heights: Record<Tab, number> = { music: 224, lyrics: 340, home: 300, widgets: 200, memo: 270, notes: 320, timers: 280 };
   return [430, heights[tab.value]];
 });
 
@@ -115,6 +118,12 @@ onMounted(async () => {
     await listen<SystemInfo>("system", (e) => (info.value = e.payload)),
     await listen<Transfer[]>("transfers", (e) => (transfers.value = e.payload)),
     await listen<{ app: string; title: string; body: string }>("island-notification", (e) => activity.push(e.payload.app, e.payload.title, e.payload.body)),
+    await listen("open-note", async () => {
+      open("memo");
+      pinned.value = true;
+      // The tab is swapped with a transition, so wait for the editor to exist.
+      setTimeout(() => memo.value?.add(), s.value.durationMs);
+    }),
     await listen("toggle-expand", () => (expanded.value ? close() : (open(), (pinned.value = true)))),
   );
   intervals.push(
@@ -132,7 +141,19 @@ onMounted(async () => {
 });
 onUnmounted(() => { unlisten.forEach((u) => u()); intervals.forEach(clearInterval); });
 
-const tabs: [Tab, string, string][] = [["home", "home", "Beranda"], ["music", "play", "Musik"], ["lyrics", "lyrics", "Lirik"], ["notes", "bell", "Notifikasi"], ["timers", "timer", "Timer"]];
+const tabs: [Tab, string, string][] = [["home", "home", "Beranda"], ["music", "play", "Musik"], ["lyrics", "lyrics", "Lirik"], ["widgets", "grid", "Widget"], ["memo", "note", "Catatan"], ["notes", "bell", "Notifikasi"], ["timers", "timer", "Timer"]];
+
+/** Move between pages with the side arrows or a horizontal wheel/touchpad swipe. */
+function step(delta: number) {
+  const i = tabs.findIndex(([id]) => id === tab.value);
+  tab.value = tabs[(i + delta + tabs.length) % tabs.length][0];
+}
+let swiped = 0;
+function swipe(e: WheelEvent) {
+  if (Math.abs(e.deltaX) < 30 || Math.abs(e.deltaX) < Math.abs(e.deltaY) || Date.now() - swiped < 500) return;
+  swiped = Date.now();
+  step(Math.sign(e.deltaX));
+}
 </script>
 
 <template>
@@ -177,7 +198,9 @@ const tabs: [Tab, string, string][] = [["home", "home", "Beranda"], ["music", "p
             </div>
           </div>
 
-          <div v-else key="open" class="h-full flex flex-col gap-3 px-5 pt-3 pb-3" @pointerdown="pinned = true">
+          <div v-else key="open" class="relative h-full flex flex-col gap-2 px-6 pt-3 pb-2" @pointerdown="pinned = true" @wheel="swipe">
+            <button class="arrow left-1" title="Halaman sebelumnya" @click="step(-1)">‹</button>
+            <button class="arrow right-1" title="Halaman berikutnya" @click="step(1)">›</button>
             <nav class="flex items-center gap-1">
               <button v-for="[id, icon, label] in tabs" :key="id" class="chip" :class="{ on: tab === id }" :title="label" @click="tab = id"><Icon :name="icon" :size="13" /></button>
               <span class="flex-1" />
@@ -194,7 +217,15 @@ const tabs: [Tab, string, string][] = [["home", "home", "Beranda"], ["music", "p
               <p v-else-if="tab === 'lyrics'" class="text-xs" style="color: var(--muted)">{{ track ? "Lirik dinonaktifkan di Pengaturan." : "Putar lagu untuk melihat lirik." }}</p>
               <Dashboard v-else-if="tab === 'home'" :info="info" :weather="weather" :events="events" :transfers="transfers" :now="now" @error="error = $event" />
               <Notifications v-else-if="tab === 'notes'" />
+              <Notes v-else-if="tab === 'memo'" ref="memo" />
+              <div v-else-if="tab === 'widgets'" class="grid grid-cols-2 gap-2 text-xs">
+                <WidgetCard :kind="s.widgetLeft" :info="info" :now="now" />
+                <WidgetCard :kind="s.widgetRight" :info="info" :now="now" />
+              </div>
               <Timers v-else :now="now" />
+            </div>
+            <div class="flex justify-center gap-1">
+              <button v-for="[id, , label] in tabs" :key="id" class="dot" :class="{ on: tab === id }" :aria-label="label" @click="tab = id" />
             </div>
             <p v-if="error" class="text-[11px] truncate" style="color: var(--accent)" :title="error">{{ error }}</p>
           </div>

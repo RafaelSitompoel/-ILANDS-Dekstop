@@ -57,6 +57,12 @@ PY
 sleep 1.5
 click 570 22; shot notifications
 
+# Global shortcut opens a new note, and what is typed there is kept.
+xdotool key ctrl+alt+n; sleep 2
+xdotool type --delay 30 "Catatan dari tes"; sleep 1
+shot note
+# The page arrow left of the note goes back to the widgets page.
+click 436 148; shot widgets
 click 781 22; sleep 4
 SETTINGS=$(xdotool search --onlyvisible --name '^ILANDS Settings$' | head -1) || fail "settings window did not open"
 xdotool windowmove "$SETTINGS" 0 0; sleep 1

@@ -47,7 +47,7 @@ pub fn list_monitors(window: WebviewWindow) -> Res<Vec<(String, u32, u32)>> {
 }
 
 #[tauri::command]
-pub fn open_settings(app: AppHandle) -> Res<()> {
+pub async fn open_settings(app: AppHandle) -> Res<()> {
     crate::show_settings(&app)
 }
 

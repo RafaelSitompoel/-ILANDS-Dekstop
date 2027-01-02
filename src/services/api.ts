@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
+export type Widget = "calendar" | "battery" | "clock" | "countdown" | "water" | "none";
+
 export interface Settings {
   theme: "dark" | "light" | "system";
   accent: string;
@@ -21,6 +23,13 @@ export interface Settings {
   shortcutToggle: string;
   shortcutExpand: string;
   shortcutPlay: string;
+  shortcutNote: string;
+  widgetLeft: Widget;
+  widgetRight: Widget;
+  countdownDate: string;
+  countdownLabel: string;
+  worldZone: string;
+  waterGoal: number;
   mediaEnabled: boolean;
   spotifyClientId: string;
   lyricsEnabled: boolean;

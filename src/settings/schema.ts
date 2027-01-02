@@ -4,7 +4,7 @@ import type { Capabilities, Settings } from "../services/api";
 export interface Field {
   key: keyof Settings;
   label: string;
-  type: "toggle" | "select" | "range" | "number" | "text" | "color" | "url" | "shortcut" | "monitor";
+  type: "toggle" | "select" | "range" | "number" | "text" | "color" | "url" | "date" | "shortcut" | "monitor";
   hint?: string;
   options?: [string, string][];
   min?: number;
@@ -17,6 +17,8 @@ export interface Section { title: string; note?: string; fields: Field[] }
 const toggle = (key: keyof Settings, label: string, hint?: string): Field => ({ key, label, type: "toggle", hint });
 const range = (key: keyof Settings, label: string, min: number, max: number, step: number): Field => ({ key, label, type: "range", min, max, step });
 const select = (key: keyof Settings, label: string, options: [string, string][]): Field => ({ key, label, type: "select", options });
+
+const widgets: [string, string][] = [["calendar", "Kalender minggu ini"], ["battery", "Baterai"], ["clock", "Jam dunia"], ["countdown", "Hitung mundur"], ["water", "Minum air"], ["none", "Kosong"]];
 
 export const sections: Section[] = [
   { title: "Umum", fields: [
@@ -31,6 +33,12 @@ export const sections: Section[] = [
     { key: "accent", label: "Warna aksen", type: "color" },
     select("style", "Bentuk", [["notch", "Notch menempel"], ["capsule", "Kapsul melayang"]]),
     range("scale", "Ukuran", 0.75, 1.5, 0.05),
+    select("widgetLeft", "Widget kiri", widgets),
+    select("widgetRight", "Widget kanan", widgets),
+    { key: "countdownLabel", label: "Nama hitung mundur", type: "text" },
+    { key: "countdownDate", label: "Tanggal hitung mundur", type: "date" },
+    select("worldZone", "Zona jam dunia", ["Europe/London", "America/New_York", "Asia/Tokyo", "Asia/Jakarta", "Asia/Dubai", "Australia/Sydney"].map((z) => [z, z.split("/")[1].replace("_", " ")] as [string, string])),
+    { key: "waterGoal", label: "Target minum (gelas)", type: "number", min: 1, max: 30 },
   ] },
   { title: "Posisi Island", fields: [
     select("position", "Posisi", [["center", "Tengah"], ["left", "Kiri"], ["right", "Kanan"]]),
@@ -72,6 +80,7 @@ export const sections: Section[] = [
     { key: "shortcutToggle", label: "Sembunyikan / tampilkan", type: "shortcut" },
     { key: "shortcutExpand", label: "Buka / ciutkan", type: "shortcut" },
     { key: "shortcutPlay", label: "Putar / jeda", type: "shortcut" },
+    { key: "shortcutNote", label: "Catatan baru", type: "shortcut" },
   ] },
   { title: "Startup", fields: [
     toggle("autostart", "Jalankan saat login"),

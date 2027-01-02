@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { activeLine, bytes, clock } from "./format";
 import * as t from "./timers";
 import { sections } from "../settings/schema";
+import { daysUntil, week } from "./widgets";
 import { persistable } from "../stores/activity";
 
 describe("format", () => {
@@ -42,5 +43,18 @@ describe("privacy", () => {
   it("never writes clipboard previews to disk", () => {
     const note = (app: string) => ({ id: 1, app, title: "t", body: "b", at: 0 });
     expect(persistable([note("Clipboard"), note("ChatApp")]).map((n) => n.app)).toEqual(["ChatApp"]);
+  });
+});
+
+describe("widgets", () => {
+  it("builds a Monday-first week", () => {
+    const days = week(new Date(2027, 0, 2));
+    expect(days.map((d) => d.day)).toEqual([28, 29, 30, 31, 1, 2, 3]);
+    expect(days.findIndex((d) => d.today)).toBe(5);
+  });
+  it("counts whole days", () => {
+    expect(daysUntil("2027-01-10", new Date(2027, 0, 2, 23))).toBe(8);
+    expect(daysUntil("2026-12-31", new Date(2027, 0, 2))).toBeNull();
+    expect(daysUntil("", new Date())).toBeNull();
   });
 });

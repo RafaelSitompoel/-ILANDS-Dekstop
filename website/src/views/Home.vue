@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import IslandPreview from "../components/IslandPreview.vue";
+import Stage from "../components/Stage.vue";
 import { downloads, fetchReleases, REPO, type Release } from "../releases";
 
 const releases = ref<Release[]>([]);
@@ -11,7 +11,15 @@ const files = computed(() => downloads(latest.value));
 const releasesUrl = `https://github.com/${REPO}/releases`;
 const shot = (name: string) => `./${name}.png`;
 
+const showcase = [
+  ["music", "Musik,", "dari pemutar yang sudah Anda pakai."],
+  ["lyrics", "Lirik", "yang menyala baris demi baris."],
+  ["notes", "Catatan.", "Tekan Ctrl + Alt + N dan tulis dari mana saja."],
+  ["widgets", "Widget,", "dua sekaligus, sesuai pilihan Anda."],
+] as const;
+
 const features = [
+  ["Catatan dan widget", "Catatan cepat, kalender mingguan, baterai, jam dunia, hitung mundur, dan pengingat minum."],
   ["Musik", "Kontrol Spotify dan pemutar sistem: judul, artis, sampul, progres, acak."],
   ["Lirik tersinkron", "Dari LRCLIB atau file .lrc sendiri, dengan sorotan dan gulir otomatis."],
   ["Notifikasi", "Riwayat, pengelompokan, suara. Cermin notifikasi aplikasi lain di Linux."],
@@ -28,11 +36,19 @@ const faq = [
 </script>
 
 <template>
-  <section id="home" class="text-center !pt-0">
-    <IslandPreview />
-    <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight">Dynamic Island untuk desktop Anda</h1>
-    <p class="mt-4 mb-7 opacity-70 max-w-xl mx-auto">Musik, lirik, notifikasi, dan status sistem di tengah atas layar. Untuk Windows, macOS, dan Linux.</p>
+  <section id="home" class="text-center !pt-20">
+    <p class="accent font-semibold mb-4">ILANDS {{ latest?.tag_name }}</p>
+    <h1 class="headline">Bagian atas layar,<br />kini hidup.</h1>
+    <p class="mt-6 mb-8 opacity-70 max-w-xl mx-auto text-lg">Musik, lirik, catatan, widget, dan notifikasi di satu notch kecil. Untuk Windows, macOS, dan Linux.</p>
     <a class="btn" href="#download">Unduh ILANDS</a>
+  </section>
+
+  <section aria-label="Pratinjau" class="flex flex-col gap-14">
+    <figure v-for="[kind, strong, rest] in showcase" :key="kind">
+      <Stage :kind="kind" />
+      <figcaption class="text-center mt-4 text-lg opacity-80"><b>{{ strong }}</b> <span class="opacity-70">{{ rest }}</span></figcaption>
+    </figure>
+    <p class="text-center text-xs opacity-40">Pratinjau di atas adalah ilustrasi. Tangkapan layar asli ada di bawah.</p>
   </section>
 
   <section id="features"><h2>Fitur</h2>
