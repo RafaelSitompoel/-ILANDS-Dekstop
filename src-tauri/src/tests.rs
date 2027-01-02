@@ -1,4 +1,4 @@
-use crate::{island, lyrics, media, online, settings::Settings, spotify, system, watch};
+use crate::{island, lyrics, media, online, settings::Settings, spotify, system, tools, watch};
 
 #[test]
 fn settings_are_clamped() {
@@ -74,4 +74,26 @@ fn download_completion_is_detected() {
     std::fs::rename(dir.join("f.zip.part"), dir.join("f.zip")).unwrap();
     assert!(w.downloads(&dir)[0].done);
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn ai_and_currency_inputs_are_checked() {
+    assert_eq!(tools::currency_code("idr"), Ok("IDR".into()));
+    assert!(tools::currency_code("usd/../x").is_err());
+    assert!(tools::instruction("delete", "Indonesia").is_err());
+    let s = Settings { ai_model: "../x?key=1".into(), ..Default::default() }.sanitized();
+    assert_eq!(s.ai_model, "..xkey1");
+    let body = serde_json::json!({ "candidates": [{ "content": { "parts": [{ "text": "Halo " }, { "text": "dunia\n" }] } }] });
+    assert_eq!(tools::answer_text(&body).as_deref(), Some("Halo dunia"));
+    assert_eq!(tools::answer_text(&serde_json::json!({})), None);
+}
+
+#[test]
+fn shelf_keeps_newest_first_without_duplicates() {
+    let dir = std::env::temp_dir();
+    let (a, b) = (dir.join("a.txt"), dir.join("b.txt"));
+    let shelf = tools::shelf_add(vec![a.clone(), b.clone()], &[b.clone(), "relative.txt".into()]);
+    assert_eq!(shelf, [b, a]);
+    let many: Vec<_> = (0..40).map(|i| dir.join(i.to_string())).collect();
+    assert_eq!(tools::shelf_add(Vec::new(), &many).len(), tools::SHELF_LIMIT);
 }

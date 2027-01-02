@@ -23,7 +23,7 @@ fn monitor_for(win: &WebviewWindow, name: &Option<String>) -> Option<Monitor> {
 
 /// Resize to the requested logical size and re-anchor to the top of the chosen monitor.
 pub fn layout(win: &WebviewWindow, settings: &Settings, width: f64, height: f64) -> Result<(), String> {
-    let width = width.clamp(120.0, 900.0);
+    let width = width.clamp(120.0, 1100.0);
     let height = height.clamp(32.0, 700.0);
     win.set_size(LogicalSize::new(width, height)).map_err(|e| e.to_string())?;
     let Some(mon) = monitor_for(win, &settings.monitor) else {

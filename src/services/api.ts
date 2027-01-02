@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export type Widget = "calendar" | "battery" | "clock" | "countdown" | "water" | "none";
+export type Widget = "calendar" | "battery" | "clock" | "countdown" | "water" | "none" | "weather" | "prayer" | "moon" | "focus" | "tasks";
 
 export interface Settings {
   theme: "dark" | "light" | "system";
@@ -24,12 +24,21 @@ export interface Settings {
   shortcutExpand: string;
   shortcutPlay: string;
   shortcutNote: string;
+  shortcutAsk: string;
   widgetLeft: Widget;
   widgetRight: Widget;
   countdownDate: string;
   countdownLabel: string;
   worldZone: string;
   waterGoal: number;
+  prayerCity: string;
+  prayerMethod: "kemenag" | "mwl" | "isna" | "egypt" | "makkah";
+  prayerNotify: boolean;
+  pomodoroFocus: number;
+  pomodoroBreak: number;
+  floatingLyrics: boolean;
+  aiModel: string;
+  translateTo: string;
   mediaEnabled: boolean;
   spotifyClientId: string;
   lyricsEnabled: boolean;
@@ -97,6 +106,10 @@ export interface Capabilities {
   nativeBlur: boolean;
 }
 export interface Transfer { name: string; bytes: number; done: boolean }
+export interface Rate { rate: number; date: string }
+export interface Place { name: string; latitude: number; longitude: number }
+export interface ShelfItem { path: string; name: string; exists: boolean }
+export type AiTask = "ask" | "translate" | "summarize" | "fix";
 
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
@@ -121,4 +134,12 @@ export const api = {
   installUpdate: () => invoke<void>("install_update"),
   setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
   capabilities: () => invoke<Capabilities>("capabilities"),
+  rate: (from: string, to: string) => invoke<Rate>("convert_rate", { from, to }),
+  prayerPlace: () => invoke<Place | null>("prayer_place"),
+  aiStatus: () => invoke<boolean>("ai_status"),
+  setAiKey: (key: string) => invoke<void>("set_ai_key", { key }),
+  ask: (task: AiTask, text: string) => invoke<string>("ask_ai", { task, text }),
+  shelf: () => invoke<ShelfItem[]>("shelf_list"),
+  shelfOpen: (path: string, reveal: boolean) => invoke<void>("shelf_open", { path, reveal }),
+  shelfRemove: (path: string) => invoke<void>("shelf_remove", { path }),
 };

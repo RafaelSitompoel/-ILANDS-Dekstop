@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { useActivity } from "../stores/activity";
 import { clock } from "../services/format";
 import * as t from "../services/timers";
+import Pomodoro from "./Pomodoro.vue";
 
 defineProps<{ now: number }>();
 const activity = useActivity();
@@ -22,6 +23,7 @@ function remind() {
 </script>
 <template>
   <div class="flex flex-col gap-3 text-xs">
+    <Pomodoro :now="now" />
     <div class="flex items-center gap-2">
       <span class="w-16">Timer</span>
       <b class="text-xl tabular-nums w-20">{{ clock(t.timerLeft(activity.timer, now) + (activity.timer.endsAt ? 999 : 0)) }}</b>

@@ -1,14 +1,15 @@
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import Island from "./views/Island.vue";
+import FloatingLyrics from "./views/FloatingLyrics.vue";
 import SettingsView from "./settings/SettingsView.vue";
 import { useSettings } from "./stores/settings";
 import "./assets/main.css";
 
-const isSettings = new URLSearchParams(location.search).get("view") === "settings";
-document.documentElement.dataset.view = isSettings ? "settings" : "island";
+const view = new URLSearchParams(location.search).get("view") ?? "island";
+document.documentElement.dataset.view = view;
 
-const app = createApp(isSettings ? SettingsView : Island).use(createPinia());
+const app = createApp(view === "settings" ? SettingsView : view === "lyrics" ? FloatingLyrics : Island).use(createPinia());
 useSettings().init().then(
   () => app.mount("#app"),
   (e) => {

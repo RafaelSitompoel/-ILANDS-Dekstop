@@ -1,4 +1,4 @@
-/** Declarative description of the 16 settings categories. */
+/** Declarative description of the 18 settings categories. */
 import type { Capabilities, Settings } from "../services/api";
 
 export interface Field {
@@ -18,7 +18,7 @@ const toggle = (key: keyof Settings, label: string, hint?: string): Field => ({ 
 const range = (key: keyof Settings, label: string, min: number, max: number, step: number): Field => ({ key, label, type: "range", min, max, step });
 const select = (key: keyof Settings, label: string, options: [string, string][]): Field => ({ key, label, type: "select", options });
 
-const widgets: [string, string][] = [["calendar", "Kalender minggu ini"], ["battery", "Baterai"], ["clock", "Jam dunia"], ["countdown", "Hitung mundur"], ["water", "Minum air"], ["none", "Kosong"]];
+const widgets: [string, string][] = [["calendar", "Kalender minggu ini"], ["battery", "Baterai"], ["clock", "Jam dunia"], ["countdown", "Hitung mundur"], ["water", "Minum air"], ["weather", "Cuaca"], ["prayer", "Waktu shalat"], ["tasks", "Tugas hari ini"], ["focus", "Fokus hari ini"], ["moon", "Fase bulan"], ["none", "Kosong"]];
 
 export const sections: Section[] = [
   { title: "Umum", fields: [
@@ -39,6 +39,17 @@ export const sections: Section[] = [
     { key: "countdownDate", label: "Tanggal hitung mundur", type: "date" },
     select("worldZone", "Zona jam dunia", ["Europe/London", "America/New_York", "Asia/Tokyo", "Asia/Jakarta", "Asia/Dubai", "Australia/Sydney"].map((z) => [z, z.split("/")[1].replace("_", " ")] as [string, string])),
     { key: "waterGoal", label: "Target minum (gelas)", type: "number", min: 1, max: 30 },
+  ] },
+  { title: "Shalat & Fokus", note: "Waktu shalat dihitung di komputer ini dari lokasi kota. Cocokkan dengan jadwal resmi setempat.", fields: [
+    { key: "prayerCity", label: "Kota untuk waktu shalat", type: "text", hint: "Contoh: Medan. Kosongkan untuk mematikan." },
+    select("prayerMethod", "Metode", [["kemenag", "Kemenag (Indonesia)"], ["mwl", "Muslim World League"], ["isna", "ISNA (Amerika Utara)"], ["egypt", "Mesir"], ["makkah", "Umm al-Qura (Makkah)"]]),
+    toggle("prayerNotify", "Ingatkan saat masuk waktu"),
+    { key: "pomodoroFocus", label: "Pomodoro: fokus (menit)", type: "number", min: 1, max: 120 },
+    { key: "pomodoroBreak", label: "Pomodoro: istirahat (menit)", type: "number", min: 1, max: 60 },
+  ] },
+  { title: "AI & Terjemahan", note: "Memakai API key Gemini milik Anda. Teks yang Anda kirim diproses Google. Hitungan dan kurs tidak memakai AI.", fields: [
+    { key: "aiModel", label: "Model Gemini", type: "text", hint: "Bawaan: gemini-flash-latest" },
+    select("translateTo", "Terjemahkan ke", ["Indonesia", "Inggris", "Jepang", "Korea", "Arab", "Mandarin"].map((l) => [l, l] as [string, string])),
   ] },
   { title: "Posisi Island", fields: [
     select("position", "Posisi", [["center", "Tengah"], ["left", "Kiri"], ["right", "Kanan"]]),
@@ -62,6 +73,7 @@ export const sections: Section[] = [
   ] },
   { title: "Lirik", note: "API Spotify tidak menyediakan lirik. Sumbernya LRCLIB (basis data komunitas) atau file .lrc Anda.", fields: [
     toggle("lyricsEnabled", "Tampilkan lirik"),
+    toggle("floatingLyrics", "Lirik melayang di layar", "Jendela kecil di bawah layar yang bisa digeser."),
     select("lyricsSource", "Sumber", [["lrclib", "File lokal lalu LRCLIB"], ["local", "Hanya file lokal"], ["off", "Mati"]]),
     { key: "lyricsFolder", label: "Folder file .lrc", type: "text", hint: "Nama file: Artis - Judul.lrc" },
     range("lyricsOffsetMs", "Koreksi waktu (ms)", -5000, 5000, 100),
@@ -81,6 +93,7 @@ export const sections: Section[] = [
     { key: "shortcutExpand", label: "Buka / ciutkan", type: "shortcut" },
     { key: "shortcutPlay", label: "Putar / jeda", type: "shortcut" },
     { key: "shortcutNote", label: "Catatan baru", type: "shortcut" },
+    { key: "shortcutAsk", label: "Tanya AI", type: "shortcut" },
   ] },
   { title: "Startup", fields: [
     toggle("autostart", "Jalankan saat login"),

@@ -1,6 +1,6 @@
 [package]
 name = "ilands"
-version = "1.1.0"
+version = "1.2.0"
 description = "Atol - Dynamic Island for the desktop"
 authors = ["Rafael Sitompul"]
 license = "MIT"

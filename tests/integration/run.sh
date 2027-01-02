@@ -16,7 +16,11 @@ LOG=$HOME/player.log; : > "$LOG"
 CONF=$HOME/.config/app.ilands.desktop/settings.json
 mkdir -p "$(dirname "$CONF")"
 # Pre-seeded settings prove that the file is loaded at startup.
-echo '{"notificationCapture":true,"lyricsSource":"off","accent":"#ff7a45"}' > "$CONF"
+SHELF=$(dirname "$CONF")/shelf.json
+echo "sample" > "$HOME/laporan.pdf"
+mkdir -p "$HOME/lrc"
+printf '[00:00.00]Baris pertama\n[02:00.00]Baris yang sedang dinyanyikan\n[03:00.00]Baris berikutnya\n' > "$HOME/lrc/ILANDS CI - Integration Test Song.lrc"
+echo '{"notificationCapture":true,"lyricsSource":"local","lyricsFolder":"'"$HOME"'/lrc"}' > "$CONF"
 xsetroot -solid '#4a2fc4'
 picom --backend xrender >/dev/null 2>&1 & PICOM=$!
 ${PYTHON:-/usr/bin/python3} "$HERE/mock_player.py" "$LOG" & MOCK=$!
@@ -33,16 +37,48 @@ geometry | tee "$SHOTS/compact.txt"
 grep -q "Position: [0-9]*,0 " "$SHOTS/compact.txt" || fail "island is not at the top edge"
 shot compact
 
-xdotool mousemove 640 16; sleep 2.5; shot expanded
-geometry | tee "$SHOTS/expanded.txt"
 click() { xdotool mousemove "$1" "$2" click 1; sleep 1.5; }
 expect() { grep -q "^$1" "$LOG" || fail "player never received $1"; echo "ok: $1"; }
-click 640 152; expect PlayPause
-click 732 152; expect Next
-click 546 152; expect Previous
-click 822 69; expect "Shuffle True"
-click 640 117; expect SetPosition
+# Horizontal wheel turns the page (6 = back, 7 = forward).
+turn() { xdotool mousemove 640 60 click "$1"; sleep 1.5; }
 
+# Dragging a file onto the island opens the shelf and keeps the file there.
+${PYTHON:-/usr/bin/python3} "$HERE/drag_source.py" "$HOME/laporan.pdf" 2>/dev/null & DRAG=$!; sleep 2
+xdotool mousemove 120 540 mousedown 1; sleep 0.5
+for p in "200 450" "400 300" "600 100" "640 20" "640 16"; do xdotool mousemove $p; sleep 0.4; done
+sleep 2.5
+for x in 644 646 643; do xdotool mousemove $x 40; sleep 0.4; done
+xdotool mouseup 1; sleep 2; kill $DRAG
+grep -q 'laporan.pdf' "$SHELF" || fail "dropped file is not on the shelf"
+echo "ok: shelf"; shot shelf
+# Close the island (the x button on the shelf page), then open it again by hovering.
+click 515 21; xdotool mousemove 100 600; sleep 1
+
+xdotool mousemove 640 16; sleep 2.5; shot expanded
+geometry | tee "$SHOTS/expanded.txt"
+click 638 150; expect PlayPause
+click 728 150; expect Next
+click 550 150; expect Previous
+click 817 68; expect "Shuffle True"
+click 640 114; expect SetPosition
+
+# Floating lyrics: a second window that follows the setting.
+turn 6; click 638 51; sleep 3
+xdotool search --onlyvisible --name '^Atol Lyrics$' >/dev/null || fail "floating lyrics did not open"
+grep -q '"floatingLyrics": true' "$CONF" || fail "floating lyrics not saved"
+import -window root "$SHOTS/floating.png"
+click 638 51; sleep 2
+! xdotool search --onlyvisible --name '^Atol Lyrics$' >/dev/null || fail "floating lyrics did not close"
+echo "ok: floating lyrics"
+
+# Forward from lyrics wraps to music, then tasks: add one.
+turn 7; turn 7; click 392 190; xdotool type --delay 30 "Tugas dari tes"; xdotool key Return; sleep 1.5; shot task
+turn 7; shot widgets
+# Sums are answered locally, without an AI key.
+turn 7; click 640 67; xdotool type --delay 30 "15% dari 200"; xdotool key Return; sleep 1.5; shot calc
+
+xdotool mousemove 640 16; sleep 2.5; shot expanded
+geometry | tee "$SHOTS/expanded.txt"
 # A notification from another app must show up in the island.
 ${PYTHON:-/usr/bin/python3} - <<'PY' || true
 import dbus, dbus.lowlevel
@@ -55,15 +91,15 @@ obj.send_message(msg)
 obj.flush()
 PY
 sleep 1.5
-click 663 191; shot notifications
+# From the calculator page, five pages forward is the notification list.
+for _ in 1 2 3 4 5; do turn 7; done; shot notifications
 
 # Global shortcut opens a new note, and what is typed there is kept.
 xdotool key ctrl+alt+n; sleep 2
 xdotool type --delay 30 "Catatan dari tes"; sleep 1
 shot note
-# The page arrow left of the note goes back to the widgets page.
-click 436 148; shot widgets
-click 456 22; sleep 4
+# The gear on the memo page opens Settings.
+click 530 21; sleep 4
 SETTINGS=$(xdotool search --onlyvisible --name '^Atol Settings$' | head -1) || fail "settings window did not open"
 xdotool windowmove "$SETTINGS" 0 0; sleep 1
 import -window root -crop 900x640+0+0 "$SHOTS/settings.png"

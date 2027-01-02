@@ -12,6 +12,12 @@
 | Suhu, baterai | Hanya jika sensor dilaporkan OS; jika tidak tampil `n/a`. |
 | Nama Wi-Fi | Linux butuh NetworkManager; macOS terbaru bisa menyembunyikan SSID. |
 | Kalender | File `.ics` acara tunggal; acara berulang (RRULE) belum didukung. |
+| Tanya AI, terjemahan, ringkasan | Butuh API key Gemini milik Anda dan internet. Kuota dan biaya mengikuti akun Google Anda. |
+| Kurs | Kurs acuan harian dari Frankfurter, bukan kurs jual-beli bank. |
+| Waktu shalat | Dihitung dari posisi matahari untuk kota yang diisi; bisa selisih beberapa menit dari jadwal resmi. Anggap zona waktu komputer sama dengan kota tersebut. |
+| Lirik melayang | Hanya lirik tersinkron. Di Wayland posisinya bisa tidak mengikuti. |
+| OCR dan alat teks terpilih | Belum ada. |
+| Google Calendar | Lewat alamat `.ics` rahasia kalender, bukan login Google. |
 | Flatpak | Cermin notifikasi, nama Wi-Fi, autostart, dan ikon tray bisa tidak tersedia karena sandbox. |
 
 ## Status pengujian

@@ -1,5 +1,5 @@
 //! The only surface the webview can call. Every input is validated here.
-use crate::{lyrics, media, online, settings::Settings, spotify, system, updater, AppState};
+use crate::{lyrics, media, online, settings::Settings, spotify, system, tools, updater, AppState};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
@@ -166,4 +166,66 @@ pub fn capabilities() -> serde_json::Value {
         "privacyIndicators": !cfg!(target_os = "macos"),
         "nativeBlur": cfg!(target_os = "macos"),
     })
+}
+
+#[tauri::command]
+pub async fn convert_rate(state: State<'_, AppState>, from: String, to: String) -> Res<tools::Rate> {
+    tools::rate(&state.http, &from, &to).await
+}
+
+#[tauri::command]
+pub async fn prayer_place(state: State<'_, AppState>) -> Res<Option<tools::Place>> {
+    let city = state.settings().prayer_city;
+    if city.trim().is_empty() {
+        return Ok(None);
+    }
+    tools::geocode(&state.http, city.trim()).await.map(Some)
+}
+
+#[tauri::command]
+pub fn ai_status() -> bool {
+    tools::has_ai_key()
+}
+
+#[tauri::command]
+pub fn set_ai_key(window: WebviewWindow, key: String) -> Res<()> {
+    if window.label() != "settings" {
+        return Err("API key hanya bisa diubah dari Pengaturan".into());
+    }
+    tools::set_ai_key(&key)
+}
+
+#[tauri::command]
+pub async fn ask_ai(state: State<'_, AppState>, task: String, text: String) -> Res<String> {
+    let s = state.settings();
+    tools::ask(&state.http, &s.ai_model, &s.translate_to, &task, &text).await
+}
+
+#[tauri::command]
+pub fn shelf_list(state: State<AppState>) -> Vec<tools::ShelfItem> {
+    tools::shelf_items(&state.shelf.lock().unwrap())
+}
+
+#[tauri::command]
+pub fn shelf_open(app: AppHandle, state: State<AppState>, path: String, reveal: bool) -> Res<()> {
+    let file = state.shelf.lock().unwrap().iter().find(|p| p.to_string_lossy() == path).cloned();
+    let file = file.ok_or("file tidak ada di rak")?;
+    if !file.exists() {
+        return Err("file sudah dipindahkan atau dihapus".into());
+    }
+    if reveal {
+        app.opener().reveal_item_in_dir(&file)
+    } else {
+        app.opener().open_path(file.to_string_lossy(), None::<&str>)
+    }
+    .map_err(|e| e.to_string())
+}
+
+/// Takes the entry off the shelf; the file itself is not touched.
+#[tauri::command]
+pub fn shelf_remove(app: AppHandle, state: State<AppState>, path: String) -> Res<()> {
+    let mut shelf = state.shelf.lock().unwrap();
+    shelf.retain(|p| p.to_string_lossy() != path);
+    tools::shelf_save(&state.shelf_path, &shelf)?;
+    app.emit("shelf-changed", tools::shelf_items(&shelf)).map_err(|e| e.to_string())
 }

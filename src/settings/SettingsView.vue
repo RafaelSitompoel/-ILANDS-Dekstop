@@ -18,9 +18,25 @@ const version = ref("");
 const spotify = ref(false);
 const message = ref("");
 const confirmReset = ref(false);
+const aiKey = ref("");
+const hasAiKey = ref(false);
+async function saveKey(key: string) {
+  message.value = "";
+  try {
+    await api.setAiKey(key);
+    aiKey.value = "";
+    hasAiKey.value = await api.aiStatus();
+    if (key && !hasAiKey.value) message.value = "Key tidak tersimpan: brankas kredensial sistem tidak tersedia.";
+  } catch (e) { message.value = String(e); }
+}
 
 onMounted(async () => {
-  [monitors.value, caps.value, version.value, spotify.value] = await Promise.all([api.monitors(), api.capabilities(), getVersion(), api.spotifyStatus()]);
+  // Each one on its own: a locked keyring must not leave the rest of the page empty.
+  api.monitors().then((v) => (monitors.value = v), (e) => (message.value = String(e)));
+  api.capabilities().then((v) => (caps.value = v), (e) => (message.value = String(e)));
+  getVersion().then((v) => (version.value = v), () => {});
+  api.spotifyStatus().then((v) => (spotify.value = v), () => {});
+  api.aiStatus().then((v) => (hasAiKey.value = v), () => {});
 });
 
 const unsupported = (f: Field) => !!f.needs && !!caps.value && !caps.value[f.needs];
@@ -94,6 +110,18 @@ async function reset() {
         </div>
       </template>
 
+      <form v-if="active === 'AI & Terjemahan'" class="flex flex-col gap-2" @submit.prevent="saveKey(aiKey)">
+        <p>API key: <b>{{ hasAiKey ? "Tersimpan di brankas kredensial" : "Belum diisi" }}</b></p>
+        <div class="flex gap-2">
+          <input v-model="aiKey" type="password" class="flex-1" placeholder="Tempel API key Gemini" aria-label="API key Gemini" autocomplete="off" />
+          <button class="chip on" :disabled="!aiKey.trim()">Simpan key</button>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" class="chip" @click="openUrl('https://aistudio.google.com/apikey')">Buat API key</button>
+          <button v-if="hasAiKey" type="button" class="chip" @click="saveKey('')">Hapus key</button>
+        </div>
+      </form>
+
       <template v-if="active === 'Pembaruan'">
         <p>Versi terpasang: <b>{{ version }}</b></p>
         <div class="flex gap-2">
@@ -110,7 +138,7 @@ async function reset() {
 
       <template v-if="active === 'Tentang'">
         <p><b>Atol {{ version }}</b><br />Dynamic Island untuk desktop. Lisensi MIT.</p>
-        <p style="color: var(--muted)">Lirik: LRCLIB. Cuaca: Open-Meteo. Tidak berafiliasi dengan Apple atau Spotify.</p>
+        <p style="color: var(--muted)">Lirik: LRCLIB. Cuaca: Open-Meteo. Kurs: Frankfurter. AI: Gemini. Tidak berafiliasi dengan Apple atau Spotify.</p>
         <div class="flex gap-2">
           <button class="chip" @click="openUrl('https://github.com/RafaelSitompoel/-ILANDS-Dekstop')">GitHub</button>
           <button class="chip" @click="reset">{{ confirmReset ? "Klik lagi untuk reset" : "Reset pengaturan" }}</button>

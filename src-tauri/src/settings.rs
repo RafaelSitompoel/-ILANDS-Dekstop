@@ -26,12 +26,21 @@ pub struct Settings {
     pub shortcut_expand: String,
     pub shortcut_play: String,
     pub shortcut_note: String,
+    pub shortcut_ask: String,
     pub widget_left: String,
     pub widget_right: String,
     pub countdown_date: String,
     pub countdown_label: String,
     pub world_zone: String,
     pub water_goal: u32,
+    pub prayer_city: String,
+    pub prayer_method: String,
+    pub prayer_notify: bool,
+    pub pomodoro_focus: u32,
+    pub pomodoro_break: u32,
+    pub floating_lyrics: bool,
+    pub ai_model: String,
+    pub translate_to: String,
     pub media_enabled: bool,
     pub spotify_client_id: String,
     pub lyrics_enabled: bool,
@@ -61,7 +70,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: "dark".into(),
-            accent: "#ff7a45".into(),
+            accent: "#0a84ff".into(),
             style: "notch".into(),
             scale: 1.0,
             opacity: 1.0,
@@ -81,12 +90,21 @@ impl Default for Settings {
             shortcut_expand: "CommandOrControl+Alt+E".into(),
             shortcut_play: "CommandOrControl+Alt+P".into(),
             shortcut_note: "CommandOrControl+Alt+N".into(),
+            shortcut_ask: "CommandOrControl+Alt+Space".into(),
             widget_left: "calendar".into(),
             widget_right: "battery".into(),
             countdown_date: String::new(),
             countdown_label: String::new(),
             world_zone: "Europe/London".into(),
             water_goal: 8,
+            prayer_city: String::new(),
+            prayer_method: "kemenag".into(),
+            prayer_notify: true,
+            pomodoro_focus: 25,
+            pomodoro_break: 5,
+            floating_lyrics: false,
+            ai_model: "gemini-flash-latest".into(),
+            translate_to: "Indonesia".into(),
             media_enabled: true,
             spotify_client_id: String::new(),
             lyrics_enabled: true,
@@ -134,10 +152,20 @@ impl Settings {
         one_of(&mut self.animation, &["spring", "smooth", "none"]);
         one_of(&mut self.position, &["center", "left", "right"]);
         one_of(&mut self.lyrics_source, &["lrclib", "local", "off"]);
-        const WIDGETS: [&str; 6] = ["calendar", "battery", "clock", "countdown", "water", "none"];
+        const WIDGETS: [&str; 11] = ["calendar", "battery", "clock", "countdown", "water", "none", "weather", "prayer", "moon", "focus", "tasks"];
         one_of(&mut self.widget_left, &WIDGETS);
         one_of(&mut self.widget_right, &WIDGETS);
         self.water_goal = self.water_goal.clamp(1, 30);
+        one_of(&mut self.prayer_method, &["kemenag", "mwl", "isna", "egypt", "makkah"]);
+        one_of(&mut self.translate_to, &["Indonesia", "Inggris", "Jepang", "Korea", "Arab", "Mandarin"]);
+        self.pomodoro_focus = self.pomodoro_focus.clamp(1, 120);
+        self.pomodoro_break = self.pomodoro_break.clamp(1, 60);
+        // The model name becomes part of a URL.
+        self.ai_model.retain(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.');
+        self.ai_model.truncate(64);
+        if self.ai_model.is_empty() {
+            self.ai_model = d.ai_model;
+        }
         self.countdown_label = self.countdown_label.chars().take(40).collect();
         if !is_hex_color(&self.accent) {
             self.accent = d.accent;
@@ -162,7 +190,13 @@ impl Settings {
     pub fn load(path: &Path) -> Self {
         match fs::read_to_string(path) {
             Ok(text) => match serde_json::from_str::<Settings>(&text) {
-                Ok(s) => s.sanitized(),
+                Ok(mut s) => {
+                    // Files written before 1.2 that still carry the old default follow the new one.
+                    if !text.contains("\"prayerMethod\"") && s.accent == "#ff7a45" {
+                        s.accent = Settings::default().accent;
+                    }
+                    s.sanitized()
+                }
                 Err(_) => {
                     // Keep the broken file for the user instead of silently overwriting it.
                     let _ = fs::copy(path, path.with_extension("json.bak"));

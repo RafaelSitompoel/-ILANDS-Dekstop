@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { api, type CalendarEvent, type Lyrics, type SystemInfo, type Track, type Transfer, type Weather } from "../services/api";
+import { api, type CalendarEvent, type Lyrics, type Place, type ShelfItem, type SystemInfo, type Track, type Transfer, type Weather } from "../services/api";
+import { forDay, isoDate } from "../services/tasks";
 import { clock } from "../services/format";
 import * as timers from "../services/timers";
 import { useSettings } from "../stores/settings";
@@ -16,8 +17,12 @@ import Timers from "../components/Timers.vue";
 import Notifications from "../components/Notifications.vue";
 import Notes from "../components/Notes.vue";
 import WidgetCard from "../components/WidgetCard.vue";
+import Today from "../components/Today.vue";
+import Ask from "../components/Ask.vue";
+import Shelf from "../components/Shelf.vue";
+import Ring from "../components/Ring.vue";
 
-type Tab = "home" | "music" | "lyrics" | "widgets" | "memo" | "notes" | "timers";
+type Tab = "music" | "today" | "widgets" | "ask" | "shelf" | "memo" | "timers" | "home" | "notes" | "lyrics";
 
 const settings = useSettings();
 const activity = useActivity();
@@ -39,6 +44,9 @@ const tab = ref<Tab>("home");
 const now = ref(Date.now());
 const error = ref("");
 const memo = ref<InstanceType<typeof Notes>>();
+const asker = ref<InstanceType<typeof Ask>>();
+const shelf = ref<ShelfItem[]>([]);
+const place = ref<Place | null>(null);
 const snoozedUntil = ref(Number(localStorage.getItem("snooze")) || 0);
 
 const position = computed(() => {
@@ -51,11 +59,14 @@ const showUpdate = computed(() => !!updater.info.value && (updater.info.value.se
 const mode = computed(() => (showUpdate.value ? "update" : expanded.value ? "open" : activity.banner ? "banner" : "compact"));
 
 const sizes = computed(() => {
-  if (mode.value === "compact") return [track.value || activity.timer.endsAt ? 300 : 210, 36];
-  if (mode.value === "banner") return [380, 84];
+  if (mode.value === "compact") return [track.value || activity.timer.endsAt || activity.pomodoro.timer.endsAt ? 310 : 200, 34];
+  if (mode.value === "banner") return [330, 66];
   if (mode.value === "update") return [400, 250];
-  const heights: Record<Tab, number> = { music: 202, lyrics: 340, home: 300, widgets: 200, memo: 270, notes: 320, timers: 280 };
-  return [430, heights[tab.value]];
+  const pages: Record<Tab, [number, number]> = {
+    music: [430, 206], today: [660, 252], widgets: [440, 228], ask: [470, 290], shelf: [440, 200],
+    memo: [430, 290], timers: [430, 340], home: [430, 320], notes: [430, 320], lyrics: [430, 340],
+  };
+  return pages[tab.value];
 });
 
 // Grow the native window before the CSS morph, shrink it only after.
@@ -63,7 +74,7 @@ let shrink: ReturnType<typeof setTimeout> | undefined;
 const windowSize = ref([0, 0]);
 watch([sizes, () => s.value.scale, () => s.value.style], () => {
   const k = s.value.scale;
-  const pad = s.value.style === "notch" ? [44, 22] : [32, 30];
+  const pad = s.value.style === "notch" ? [56, 22] : [32, 30];
   const next = [sizes.value[0] * k + pad[0], sizes.value[1] * k + pad[1]];
   const apply = (size: number[]) => { windowSize.value = size; api.layout(size[0], size[1]).catch((e) => (error.value = String(e))); };
   clearTimeout(shrink);
@@ -73,7 +84,7 @@ watch([sizes, () => s.value.scale, () => s.value.style], () => {
 
 function open(next?: Tab) {
   if (next) tab.value = next;
-  else if (!expanded.value) tab.value = track.value ? "music" : "home";
+  else if (!expanded.value) tab.value = track.value ? "music" : "today";
   expanded.value = true;
 }
 function close() { expanded.value = false; pinned.value = false; error.value = ""; }
@@ -101,8 +112,15 @@ watch([tab, () => track.value?.title, expanded, () => s.value.lyricsSource, () =
 async function refreshOnline() {
   try { weather.value = await api.weather(); } catch { weather.value = null; }
   try { events.value = await api.events(); } catch (e) { activity.push("Atol", "Kalender gagal dimuat", String(e)); }
+  // The city only moves when the setting changes; retry here if the network was down.
+  if (!place.value) await findPlace();
+}
+async function findPlace() {
+  try { place.value = await api.prayerPlace(); }
+  catch (e) { place.value = null; activity.push("Atol", "Kota shalat tidak bisa dicari", String(e)); }
 }
 watch([() => s.value.weatherCity, () => s.value.calendarUrl], refreshOnline);
+watch(() => s.value.prayerCity, findPlace);
 
 function later() {
   snoozedUntil.value = Date.now() + s.value.remindLaterHours * 3_600_000;
@@ -124,12 +142,19 @@ onMounted(async () => {
       // The tab is swapped with a transition, so wait for the editor to exist.
       setTimeout(() => memo.value?.add(), s.value.durationMs);
     }),
+    await listen("open-ask", () => {
+      open("ask");
+      pinned.value = true;
+      setTimeout(() => asker.value?.focus(), s.value.durationMs);
+    }),
+    await listen<ShelfItem[]>("shelf-changed", (e) => (shelf.value = e.payload)),
+    await listen("shelf-drag", () => { open("shelf"); pinned.value = true; }),
     await listen("toggle-expand", () => (expanded.value ? close() : (open(), (pinned.value = true)))),
   );
   intervals.push(
     setInterval(() => {
       now.value = Date.now();
-      activity.tick(now.value, events.value);
+      activity.tick(now.value, events.value, place.value);
       if (s.value.autoUpdateCheck && now.value - lastCheck > s.value.updateIntervalHours * 3_600_000) {
         lastCheck = now.value;
         void updater.check(true);
@@ -138,10 +163,20 @@ onMounted(async () => {
     setInterval(refreshOnline, 15 * 60_000),
   );
   void refreshOnline();
+  shelf.value = await api.shelf();
 });
 onUnmounted(() => { unlisten.forEach((u) => u()); intervals.forEach(clearInterval); });
 
-const tabs: [Tab, string][] = [["home", "Beranda"], ["music", "Musik"], ["lyrics", "Lirik"], ["widgets", "Widget"], ["memo", "Catatan"], ["notes", "Notifikasi"], ["timers", "Timer"]];
+const tabs: [Tab, string][] = [["music", "Musik"], ["today", "Tugas"], ["widgets", "Widget"], ["ask", "Tanya"], ["shelf", "Rak"], ["memo", "Catatan"], ["timers", "Timer"], ["home", "Sistem"], ["notes", "Notifikasi"], ["lyrics", "Lirik"]];
+
+const done = computed(() => {
+  const list = forDay(activity.tasks, isoDate(new Date(now.value)));
+  return list.length ? list.filter((t) => t.done).length / list.length : 0;
+});
+const countdown = computed(() => {
+  const t = activity.timer.endsAt ? activity.timer : activity.pomodoro.timer.endsAt ? activity.pomodoro.timer : null;
+  return t ? clock(timers.timerLeft(t, now.value) + 999) : "";
+});
 
 /** Move between pages with the side arrows or a horizontal wheel/touchpad swipe. */
 function step(delta: number) {
@@ -158,29 +193,27 @@ function swipe(e: WheelEvent) {
 
 <template>
   <div class="stage" @keydown.esc="close">
-    <div class="island" :class="[s.style, { lit: s.lighting }]" @mouseenter="enter" @mouseleave="leave"
-         :style="{ width: sizes[0] + 'px', height: sizes[1] + 'px', zoom: s.scale, '--radius': mode === 'compact' ? '18px' : '34px' }">
+    <div class="island" :class="[s.style, { lit: s.lighting && mode === 'open' && tab === 'music' }]" @mouseenter="enter" @mouseleave="leave"
+         :style="{ width: sizes[0] + 'px', height: sizes[1] + 'px', zoom: s.scale, '--radius': mode === 'compact' ? '16px' : mode === 'banner' ? '24px' : '34px', '--ear': mode === 'compact' ? '12px' : '22px' }">
       <div class="content">
         <Transition name="fade" mode="out-in">
           <button v-if="mode === 'compact'" key="compact" class="w-full h-full flex items-center justify-between gap-2 px-3 text-xs" @click="open(); pinned = true">
-            <template v-if="track">
-              <img v-if="track.art" :src="track.art" alt="" class="size-6 rounded-md object-cover" />
-              <span class="truncate flex-1 text-left">{{ track.title }}</span>
-              <span class="wave" :class="{ on: track.playing }"><i v-for="n in 5" :key="n" /></span>
-            </template>
-            <template v-else>
-              <span class="tabular-nums">{{ new Date(now).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) }}</span>
-              <span v-if="activity.timer.endsAt" class="tabular-nums" style="color: var(--accent)">⏱ {{ clock(timers.timerLeft(activity.timer, now) + 999) }}</span>
-              <span style="color: var(--muted)">{{ info?.battery != null ? Math.round(info.battery) + "%" : info && !info.online ? "offline" : "Atol" }}</span>
-            </template>
+            <img v-if="track?.art" :src="track.art" alt="" class="size-6 rounded-md object-cover" />
+            <Ring v-else :value="done" :size="18" />
+            <span v-if="track" class="truncate flex-1 text-left">{{ track.title }}</span>
+            <b v-else class="text-[15px] tabular-nums">{{ new Date(now).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) }}</b>
+            <span v-if="countdown" class="tabular-nums" style="color: #ff9f0a">{{ countdown }}</span>
             <span v-if="s.privacyIndicators && info?.micInUse" title="Mikrofon aktif" class="size-2 rounded-full bg-orange-400" />
             <span v-if="s.privacyIndicators && info?.cameraInUse" title="Kamera aktif" class="size-2 rounded-full bg-green-500" />
+            <span class="wave" :class="{ on: track?.playing }"><i v-for="n in 5" :key="n" /></span>
           </button>
 
-          <div v-else-if="mode === 'banner'" key="banner" class="h-full flex items-center gap-3 px-6 cursor-pointer text-xs" @click="open('notes'); pinned = true">
-            <Icon name="bell" style="color: var(--accent)" />
-            <div class="flex-1 min-w-0"><b class="block truncate">{{ activity.banner!.title }}</b><span class="block truncate" style="color: var(--muted)">{{ activity.banner!.body }}</span></div>
-            <button title="Tutup" @click.stop="activity.dismiss(activity.banner!.id)"><Icon name="close" :size="12" /></button>
+          <div v-else-if="mode === 'banner'" key="banner" class="glow h-full flex items-center gap-3 px-5 cursor-pointer text-xs" @click="open('notes'); pinned = true">
+            <span v-if="activity.banner!.app === 'Shalat'" class="text-xl" style="color: #ffd479">☾</span>
+            <Icon v-else name="bell" style="color: #ffd479" />
+            <div class="flex-1 min-w-0"><b class="block truncate text-[14px]">{{ activity.banner!.title }}</b><span class="block truncate" style="color: var(--muted)">{{ activity.banner!.body }}</span></div>
+            <b class="tabular-nums text-[13px]">{{ new Date(now).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) }}</b>
+            <button title="Tutup" @click.stop="activity.dismiss(activity.banner!.id)"><Icon name="close" :size="11" /></button>
           </div>
 
           <div v-else-if="mode === 'update'" key="update" class="h-full flex flex-col gap-2 p-5 text-xs">
@@ -198,37 +231,46 @@ function swipe(e: WheelEvent) {
             </div>
           </div>
 
-          <div v-else key="open" class="relative h-full flex flex-col gap-2 px-6 pt-3 pb-2" @pointerdown="pinned = true" @wheel="swipe">
-            <button class="arrow left-1" title="Halaman sebelumnya" @click="step(-1)">‹</button>
-            <button class="arrow right-1" title="Halaman berikutnya" @click="step(1)">›</button>
+          <div v-else key="open" class="relative h-full flex flex-col gap-2 px-7 pt-3 pb-2" @pointerdown="pinned = true" @wheel="swipe">
+            <button class="arrow left-2" title="Halaman sebelumnya" @click="step(-1)">‹</button>
+            <button class="arrow right-2" title="Halaman berikutnya" @click="step(1)">›</button>
             <header class="flex items-center gap-2 text-xs">
-              <button title="Pengaturan" style="color: var(--muted)" @click="api.openSettings().catch((e) => (error = String(e)))"><Icon name="gear" :size="14" /></button>
-              <button title="Ciutkan" style="color: var(--muted)" @click="close"><Icon name="close" :size="12" /></button>
-              <span class="flex-1 text-center" style="color: var(--muted)">{{ tabs.find(([id]) => id === tab)![1] }}</span>
-              <b class="tabular-nums text-sm">{{ new Date(now).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) }}</b>
-              <span class="wave" :class="{ on: track?.playing }"><i v-for="n in 4" :key="n" /></span>
+              <b class="text-[15px]">{{ tabs.find(([id]) => id === tab)![1] }}</b>
+              <button title="Pengaturan" class="ml-1" style="color: var(--muted)" @click="api.openSettings().catch((e) => (error = String(e)))"><Icon name="gear" :size="14" /></button>
+              <button title="Ciutkan" style="color: var(--muted)" @click="close"><Icon name="close" :size="11" /></button>
+              <span class="flex-1" />
+              <span v-if="countdown" class="tabular-nums" style="color: #ff9f0a">{{ countdown }}</span>
+              <b class="tabular-nums text-[15px]">{{ new Date(now).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) }}</b>
+              <span v-if="track?.playing" class="wave on"><i v-for="n in 4" :key="n" /></span>
+              <Ring v-else :value="done" :size="16" />
             </header>
             <div class="flex-1 min-h-0 overflow-y-auto">
               <template v-if="tab === 'music'">
                 <MusicPlayer v-if="track" :track="track" :position="position" :volume="info?.volume ?? null" @lyrics="tab = 'lyrics'" @error="error = $event" />
                 <p v-else class="text-xs" style="color: var(--muted)">{{ s.mediaEnabled ? "Tidak ada media yang diputar. Putar lagu di Spotify atau pemutar lain." : "Pemutar musik dinonaktifkan di Pengaturan." }}</p>
               </template>
-              <LyricsPanel v-else-if="tab === 'lyrics' && track && s.lyricsEnabled && s.lyricsSource !== 'off'" :lyrics="lyrics" :position="position + s.lyricsOffsetMs"
-                           :loading="lyricsLoading" :error="lyricsError" @seek="api.media('seek', $event).catch((e) => (error = String(e)))" />
-              <p v-else-if="tab === 'lyrics'" class="text-xs" style="color: var(--muted)">{{ track ? "Lirik dinonaktifkan di Pengaturan." : "Putar lagu untuk melihat lirik." }}</p>
+              <div v-else-if="tab === 'lyrics'" class="h-full flex flex-col gap-1">
+                <button class="chip self-center" :class="{ on: s.floatingLyrics }" :disabled="!s.lyricsEnabled" @click="settings.patch({ floatingLyrics: !s.floatingLyrics })">{{ s.floatingLyrics ? "Tutup lirik melayang" : "Lirik melayang" }}</button>
+                <LyricsPanel v-if="track && s.lyricsEnabled && s.lyricsSource !== 'off'" class="min-h-0" :lyrics="lyrics" :position="position + s.lyricsOffsetMs"
+                             :loading="lyricsLoading" :error="lyricsError" @seek="api.media('seek', $event).catch((e) => (error = String(e)))" />
+                <p v-else class="text-xs text-center" style="color: var(--muted)">{{ track ? "Lirik dinonaktifkan di Pengaturan." : "Putar lagu untuk melihat lirik." }}</p>
+              </div>
+              <Today v-else-if="tab === 'today'" :now="now" :events="events" />
+              <Ask v-else-if="tab === 'ask'" ref="asker" />
+              <Shelf v-else-if="tab === 'shelf'" :items="shelf" @error="error = $event" />
               <Dashboard v-else-if="tab === 'home'" :info="info" :weather="weather" :events="events" :transfers="transfers" :now="now" @error="error = $event" />
               <Notifications v-else-if="tab === 'notes'" />
               <Notes v-else-if="tab === 'memo'" ref="memo" />
               <div v-else-if="tab === 'widgets'" class="grid grid-cols-2 gap-2 text-xs">
-                <WidgetCard :kind="s.widgetLeft" :info="info" :now="now" />
-                <WidgetCard :kind="s.widgetRight" :info="info" :now="now" />
+                <WidgetCard :kind="s.widgetLeft" :info="info" :weather="weather" :place="place" :now="now" />
+                <WidgetCard :kind="s.widgetRight" :info="info" :weather="weather" :place="place" :now="now" />
               </div>
               <Timers v-else :now="now" />
             </div>
             <div class="flex justify-center gap-1">
-              <button v-for="[id, label] in tabs" :key="id" class="dot" :class="{ on: tab === id }" :aria-label="label" @click="tab = id" />
+              <button v-for="[id, label] in tabs" :key="id" class="dot" :class="{ on: tab === id }" :aria-label="label" :title="label" @click="tab = id" />
             </div>
-            <p v-if="error" class="text-[11px] truncate" style="color: var(--accent)" :title="error">{{ error }}</p>
+            <p v-if="error" class="text-[11px] truncate" style="color: #ff9f0a" :title="error">{{ error }}</p>
           </div>
         </Transition>
       </div>

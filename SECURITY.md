@@ -4,6 +4,8 @@
 - Semua permintaan HTTP dari backend dibatasi HTTPS. CSP melarang skrip dari luar.
 - Perintah IPC memvalidasi input; izin webview seminimal mungkin.
 - Token Spotify disimpan di keychain sistem (PKCE, tanpa client secret).
+- API key Gemini disimpan di keychain, hanya bisa ditulis dari jendela Pengaturan, dan tidak pernah dikirim balik ke webview.
+- Rak file hanya membuka file yang Anda seret sendiri ke island.
 - Clipboard, unduhan, screenshot, aplikasi, dan notifikasi aplikasi lain mati secara bawaan.
 - Tidak membutuhkan hak administrator.
 - CI menjalankan `npm audit` dan `cargo audit`. Lockfile disertakan agar build bisa diulang.

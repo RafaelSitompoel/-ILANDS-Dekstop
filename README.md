@@ -3,6 +3,9 @@
 Dynamic Island untuk desktop. Tauri 2 + Rust di backend, Vue 3 + TypeScript di antarmuka.
 
 ![Atol memutar musik](docs/images/island-music.png)
+![Tugas dan kalender](docs/images/island-tasks.png)
+
+Notch di atas layar berisi: musik dan lirik (termasuk lirik melayang), tugas dan kalender, widget, Tanya AI dengan hitungan dan kurs, rak file, catatan, timer dan Pomodoro, waktu shalat, status sistem, dan notifikasi.
 
 ## Menjalankan dari sumber
 

@@ -7,6 +7,7 @@ mod online;
 mod settings;
 mod spotify;
 mod system;
+mod tools;
 mod updater;
 mod watch;
 
@@ -26,6 +27,8 @@ pub struct AppState {
     settings: Mutex<Settings>,
     path: PathBuf,
     size: Mutex<(f64, f64)>,
+    shelf: Mutex<Vec<PathBuf>>,
+    shelf_path: PathBuf,
     track: Mutex<Option<media::Track>>,
     spotify: tokio::sync::Mutex<spotify::Session>,
     http: reqwest::Client,
@@ -62,11 +65,60 @@ pub(crate) fn show_settings(app: &AppHandle) -> Result<(), String> {
     builder.build().map(drop).map_err(|e| e.to_string())
 }
 
+/// Open or close the floating lyrics window to match the setting.
+fn floating_lyrics(app: &AppHandle, s: &Settings) {
+    let window = app.get_webview_window("lyrics");
+    if !s.floating_lyrics || !s.lyrics_enabled {
+        if let Some(w) = window {
+            let _ = w.close();
+        }
+        return;
+    }
+    if let Some(w) = window {
+        let _ = w.set_always_on_top(true);
+        return;
+    }
+    let app = app.clone();
+    // Creating a window inside a synchronous command deadlocks WebView2, so use a thread.
+    std::thread::spawn(move || {
+        if let Err(e) = show_lyrics(&app) {
+            eprintln!("ilands: {e}");
+        }
+    });
+}
+
+fn show_lyrics(app: &AppHandle) -> Result<(), String> {
+    const SIZE: (f64, f64) = (640.0, 110.0);
+    #[allow(unused_mut)]
+    let mut builder = WebviewWindowBuilder::new(app, "lyrics", WebviewUrl::App("app.html?view=lyrics".into()))
+        .title("Atol Lyrics")
+        .inner_size(SIZE.0, SIZE.1)
+        .transparent(true)
+        .decorations(false)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focused(false);
+    #[cfg(windows)]
+    if let Some(args) = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()) {
+        builder = builder.additional_browser_args(&args);
+    }
+    let window = builder.build().map_err(|e| e.to_string())?;
+    // Bottom centre of the primary screen; the user can drag it elsewhere.
+    if let Ok(Some(monitor)) = window.primary_monitor() {
+        let scale = monitor.scale_factor();
+        let x = monitor.position().x + ((f64::from(monitor.size().width) - SIZE.0 * scale) / 2.0) as i32;
+        let y = monitor.position().y + (f64::from(monitor.size().height) - (SIZE.1 + 80.0) * scale) as i32;
+        let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+    Ok(())
+}
+
 fn register_shortcuts(app: &AppHandle, s: &Settings) -> Result<(), String> {
     let shortcuts = app.global_shortcut();
     shortcuts.unregister_all().map_err(|e| e.to_string())?;
     let mut failed = Vec::new();
-    for (keys, action) in [(&s.shortcut_toggle, "toggle"), (&s.shortcut_expand, "expand"), (&s.shortcut_play, "play"), (&s.shortcut_note, "note")] {
+    for (keys, action) in [(&s.shortcut_toggle, "toggle"), (&s.shortcut_expand, "expand"), (&s.shortcut_play, "play"), (&s.shortcut_note, "note"), (&s.shortcut_ask, "ask")] {
         if keys.is_empty() {
             continue;
         }
@@ -77,10 +129,10 @@ fn register_shortcuts(app: &AppHandle, s: &Settings) -> Result<(), String> {
             match action {
                 "toggle" => toggle_island(app),
                 "expand" => drop(app.emit("toggle-expand", ())),
-                "note" => {
+                "note" | "ask" => {
                     if let Some(w) = app.get_webview_window("island") {
                         let _ = w.show().and_then(|_| w.set_focus());
-                        let _ = w.emit("open-note", ());
+                        let _ = w.emit(if action == "note" { "open-note" } else { "open-ask" }, ());
                     }
                 }
                 _ => drop(tauri::async_runtime::spawn(media::control(media::Action::PlayPause))),
@@ -109,10 +161,11 @@ pub(crate) fn apply(app: &AppHandle, s: &Settings, old: Option<&Settings>) -> Re
             }
         }
     }
-    let changed = old.is_none_or(|o| {
-        (&o.shortcut_toggle, &o.shortcut_expand, &o.shortcut_play, &o.shortcut_note)
-            != (&s.shortcut_toggle, &s.shortcut_expand, &s.shortcut_play, &s.shortcut_note)
-    });
+    floating_lyrics(app, s);
+    let keys = |s: &Settings| {
+        [&s.shortcut_toggle, &s.shortcut_expand, &s.shortcut_play, &s.shortcut_note, &s.shortcut_ask].map(String::clone)
+    };
+    let changed = old.is_none_or(|o| keys(o) != keys(s));
     if changed {
         register_shortcuts(app, s)?;
     }
@@ -138,7 +191,7 @@ fn spawn_loops(app: AppHandle) {
                 }
             }
             *state.track.lock().unwrap() = track.clone();
-            let _ = handle.emit_to("island", "media", &track);
+            let _ = handle.emit("media", &track);
             let wait = if track.as_ref().is_some_and(|t| t.source == "spotify-api") { 3 } else { 1 };
             tokio::time::sleep(Duration::from_secs(wait)).await;
         }
@@ -283,6 +336,26 @@ pub fn run() {
                 let _ = w.show();
             }
         }))
+        .on_window_event(|window, event| {
+            if window.label() != "island" {
+                return;
+            }
+            let tauri::WindowEvent::DragDrop(event) = event else { return };
+            let app = window.app_handle();
+            match event {
+                tauri::DragDropEvent::Enter { .. } => drop(app.emit("shelf-drag", ())),
+                tauri::DragDropEvent::Drop { paths, .. } => {
+                    let state = app.state::<AppState>();
+                    let mut shelf = state.shelf.lock().unwrap();
+                    *shelf = tools::shelf_add(std::mem::take(&mut *shelf), paths);
+                    if let Err(e) = tools::shelf_save(&state.shelf_path, &shelf) {
+                        eprintln!("ilands: {e}");
+                    }
+                    let _ = app.emit("shelf-changed", tools::shelf_items(&shelf));
+                }
+                _ => {}
+            }
+        })
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
@@ -310,14 +383,25 @@ pub fn run() {
             commands::install_update,
             commands::set_autostart,
             commands::capabilities,
+            commands::convert_rate,
+            commands::prayer_place,
+            commands::ai_status,
+            commands::set_ai_key,
+            commands::ask_ai,
+            commands::shelf_list,
+            commands::shelf_open,
+            commands::shelf_remove,
         ])
         .setup(|app| {
             let path = app.path().app_config_dir()?.join("settings.json");
             let settings = Settings::load(&path);
+            let shelf_path = path.with_file_name("shelf.json");
             app.manage(AppState {
                 settings: Mutex::new(settings.clone()),
                 path,
                 size: Mutex::new((260.0, 40.0)),
+                shelf: Mutex::new(tools::shelf_load(&shelf_path)),
+                shelf_path,
                 track: Mutex::new(None),
                 spotify: Default::default(),
                 http: reqwest::Client::builder()

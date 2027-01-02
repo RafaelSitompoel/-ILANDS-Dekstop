@@ -99,7 +99,7 @@ pub async fn fetch(
         .query(&query)
         .send()
         .await
-        .map_err(|e| format!("lyrics service unreachable: {e}"))?;
+        .map_err(|_| "Layanan lirik tidak bisa dihubungi. Periksa koneksi internet.".to_string())?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(None);
     }

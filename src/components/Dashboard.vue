@@ -10,7 +10,7 @@ const slide = (set: (v: number) => Promise<void>, e: Event) =>
 <template>
   <div class="flex flex-col gap-2 text-xs">
     <div class="flex justify-between items-baseline">
-      <b class="text-2xl tabular-nums">{{ new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }}</b>
+      <b class="text-2xl tabular-nums">{{ new Date(now).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) }}</b>
       <span style="color: var(--muted)">{{ new Date(now).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" }) }}</span>
     </div>
     <div v-if="weather">{{ weather.city }} · {{ Math.round(weather.temperature) }}°C · {{ weatherText(weather.code) }} <span style="color: var(--muted)">(Open-Meteo)</span></div>

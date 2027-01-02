@@ -13,7 +13,7 @@ watch([current, () => props.lyrics], async () => {
 }, { immediate: true });
 </script>
 <template>
-  <div ref="list" class="h-full overflow-y-auto text-center text-[15px] leading-6">
+  <div ref="list" class="h-full overflow-y-auto overflow-x-hidden break-words text-center text-[15px] leading-6">
     <p v-if="loading" style="color: var(--muted)">Mencari lirik…</p>
     <p v-else-if="error" style="color: var(--muted)">{{ error }}</p>
     <p v-else-if="lyrics?.instrumental" style="color: var(--muted)">Lagu instrumental</p>

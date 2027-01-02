@@ -4,6 +4,7 @@ import { useReleases } from "../useReleases";
 
 const { releases, state } = useReleases();
 const highlights: Record<string, [string, string][]> = {
+  "v1.2.0": [["Island baru: notch hitam dengan cincin tugas, jam, dan gelombang.", "A new island: a black notch with a task ring, clock and wave."], ["Tugas dan kalender, Tanya AI, hitungan dan kurs, Rak file.", "Tasks and calendar, Ask AI, sums and currency, a file shelf."], ["Pomodoro, waktu shalat, lirik melayang, widget baru.", "Pomodoro, prayer times, floating lyrics, new widgets."]],
   "v1.1.0": [["Nama baru: Atol.", "New name: Atol."], ["Tampilan notch lebih bersih.", "A cleaner notch."], ["Pengaturan di Windows diuji otomatis.", "Settings on Windows are tested automatically."]],
   "v1.0.1": [["Perbaikan jendela Pengaturan putih di Windows.", "Fixed the blank Settings window on Windows."], ["Catatan dan widget.", "Notes and widgets."]],
   "v1.0.0": [["Rilis pertama.", "First release."]],
