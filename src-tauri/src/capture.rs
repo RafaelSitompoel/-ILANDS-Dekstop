@@ -24,7 +24,7 @@ pub async fn run(on_notification: impl Fn(String, String, String)) -> Result<(),
         type Notify = (String, u32, String, String, String, Vec<String>, std::collections::HashMap<String, zbus::zvariant::OwnedValue>, i32);
         if let Ok((app, _, _, title, body, ..)) = msg.body().deserialize::<Notify>() {
             // Ignore our own, or they would appear twice.
-            if !app.eq_ignore_ascii_case("ilands") {
+            if !app.eq_ignore_ascii_case("atol") {
                 on_notification(app, title, body);
             }
         }

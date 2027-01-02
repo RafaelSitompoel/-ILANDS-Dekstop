@@ -8,9 +8,9 @@ Unduh dari halaman [Releases](https://github.com/RafaelSitompoel/-ILANDS-Dekstop
 | macOS | `.dmg` (x64 = Intel, aarch64 = Apple Silicon) | seret ke Applications |
 | Ubuntu / Debian | `.deb` | `sudo apt install ./ILANDS_*.deb` |
 | Fedora | `.rpm` | `sudo dnf install ./ILANDS-*.rpm` |
-| Arch | `.pkg.tar.zst` | `sudo pacman -U ilands-*.pkg.tar.zst` |
+| Arch | `.pkg.tar.zst` | `sudo pacman -U atol-*.pkg.tar.zst` |
 | Semua Linux | `.AppImage` | `chmod +x` lalu jalankan |
-| Flatpak | `.flatpak` | `flatpak install --user ILANDS_*.flatpak` |
+| Flatpak | `.flatpak` | `flatpak install --user Atol_*.flatpak` |
 
 Cocokkan file dengan `SHA256SUMS`: `sha256sum -c SHA256SUMS --ignore-missing`.
 

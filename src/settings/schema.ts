@@ -70,7 +70,7 @@ export const sections: Section[] = [
     toggle("notificationsEnabled", "Notifikasi di island"),
     toggle("notificationSound", "Suara"),
     { key: "notificationHistory", label: "Jumlah riwayat", type: "number", min: 0, max: 500 },
-    { ...toggle("notificationCapture", "Tampilkan notifikasi aplikasi lain", "Khusus Linux. Mulai ulang ILANDS setelah diaktifkan."), needs: "notificationCapture" },
+    { ...toggle("notificationCapture", "Tampilkan notifikasi aplikasi lain", "Khusus Linux. Mulai ulang Atol setelah diaktifkan."), needs: "notificationCapture" },
   ] },
   { title: "Pemantauan Sistem", fields: [
     toggle("systemEnabled", "Pantau CPU, RAM, baterai, jaringan"),

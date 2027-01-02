@@ -48,7 +48,7 @@ pub(crate) fn show_settings(app: &AppHandle) -> Result<(), String> {
         return w.show().and_then(|_| w.set_focus()).map_err(|e| e.to_string());
     }
     WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("app.html?view=settings".into()))
-        .title("ILANDS Settings")
+        .title("Atol Settings")
         .inner_size(900.0, 640.0)
         .min_inner_size(640.0, 480.0)
         // Matches the dark theme, so there is no white flash while the page loads.
@@ -233,7 +233,7 @@ fn spawn_loops(app: AppHandle) {
             })
             .await;
             if let Err(e) = result {
-                notify(&handle, "ILANDS", "Cannot read system notifications", &e);
+                notify(&handle, "Atol", "Cannot read system notifications", &e);
             }
         });
     }
@@ -242,11 +242,11 @@ fn spawn_loops(app: AppHandle) {
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "toggle", "Show / hide island", true, None::<&str>)?;
     let prefs = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit ILANDS", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Atol", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &prefs, &quit])?;
     let mut tray = TrayIconBuilder::new()
         .menu(&menu)
-        .tooltip("ILANDS")
+        .tooltip("Atol")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "toggle" => toggle_island(app),
             "settings" => {
@@ -317,7 +317,7 @@ pub fn run() {
                 track: Mutex::new(None),
                 spotify: Default::default(),
                 http: reqwest::Client::builder()
-                    .user_agent(concat!("ILANDS/", env!("CARGO_PKG_VERSION")))
+                    .user_agent(concat!("Atol/", env!("CARGO_PKG_VERSION")))
                     .timeout(Duration::from_secs(15))
                     .https_only(true)
                     .build()?,
@@ -348,5 +348,5 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running ILANDS");
+        .expect("error while running Atol");
 }

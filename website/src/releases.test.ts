@@ -6,7 +6,7 @@ const asset = (name: string) => ({ name, browser_download_url: `https://x/${name
 describe("download center", () => {
   it("shows nothing without a release", () => expect(downloads(undefined)).toEqual([]));
   it("lists only published files", () => {
-    const release = { assets: ["ILANDS_1.0.0_x64-setup.exe", "ILANDS_1.0.0_x64-setup.exe.sig", "ILANDS_1.0.0_amd64.deb"].map(asset) } as Release;
+    const release = { assets: ["Atol_1.0.0_x64-setup.exe", "Atol_1.0.0_x64-setup.exe.sig", "Atol_1.0.0_amd64.deb"].map(asset) } as Release;
     expect(downloads(release).map((d) => d.label)).toEqual(["Windows x64 (.exe)", "Linux Ubuntu / Debian (.deb)"]);
   });
 });

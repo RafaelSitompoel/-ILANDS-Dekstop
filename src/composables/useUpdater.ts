@@ -14,7 +14,7 @@ export function useUpdater() {
     if (!silent) status.value = "Memeriksa pembaruan…";
     try {
       info.value = await api.checkUpdate();
-      status.value = info.value ? "" : silent ? "" : "ILANDS sudah versi terbaru.";
+      status.value = info.value ? "" : silent ? "" : "Atol sudah versi terbaru.";
     } catch (e) {
       if (!silent) status.value = `Gagal memeriksa pembaruan: ${e}`;
     } finally {

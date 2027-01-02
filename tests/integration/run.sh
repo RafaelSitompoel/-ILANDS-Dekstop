@@ -25,7 +25,7 @@ trap 'kill $ILANDS $MOCK $PICOM 2>/dev/null || true' EXIT
 
 fail() { echo "FAIL: $*"; cat "$SHOTS/app.log"; exit 1; }
 shot() { import -window root -crop 640x420+320+0 "$SHOTS/$1.png"; }
-geometry() { local id; id=$(xdotool search --onlyvisible --name '^ILANDS$' | head -1); xdotool getwindowgeometry "$id"; }
+geometry() { local id; id=$(xdotool search --onlyvisible --name '^Atol$' | head -1); xdotool getwindowgeometry "$id"; }
 
 sleep 8
 kill -0 $ILANDS 2>/dev/null || fail "app exited"
@@ -37,11 +37,11 @@ xdotool mousemove 640 16; sleep 2.5; shot expanded
 geometry | tee "$SHOTS/expanded.txt"
 click() { xdotool mousemove "$1" "$2" click 1; sleep 1.5; }
 expect() { grep -q "^$1" "$LOG" || fail "player never received $1"; echo "ok: $1"; }
-click 640 156; expect PlayPause
-click 733 156; expect Next
-click 546 156; expect Previous
-click 458 156; expect "Shuffle True"
-click 640 121; expect SetPosition
+click 640 152; expect PlayPause
+click 732 152; expect Next
+click 546 152; expect Previous
+click 822 69; expect "Shuffle True"
+click 640 117; expect SetPosition
 
 # A notification from another app must show up in the island.
 ${PYTHON:-/usr/bin/python3} - <<'PY' || true
@@ -55,7 +55,7 @@ obj.send_message(msg)
 obj.flush()
 PY
 sleep 1.5
-click 570 22; shot notifications
+click 663 191; shot notifications
 
 # Global shortcut opens a new note, and what is typed there is kept.
 xdotool key ctrl+alt+n; sleep 2
@@ -63,8 +63,8 @@ xdotool type --delay 30 "Catatan dari tes"; sleep 1
 shot note
 # The page arrow left of the note goes back to the widgets page.
 click 436 148; shot widgets
-click 781 22; sleep 4
-SETTINGS=$(xdotool search --onlyvisible --name '^ILANDS Settings$' | head -1) || fail "settings window did not open"
+click 456 22; sleep 4
+SETTINGS=$(xdotool search --onlyvisible --name '^Atol Settings$' | head -1) || fail "settings window did not open"
 xdotool windowmove "$SETTINGS" 0 0; sleep 1
 import -window root -crop 900x640+0+0 "$SHOTS/settings.png"
 # Untick "always on top" and check that it reaches the disk.

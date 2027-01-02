@@ -1,4 +1,4 @@
 # zbus 4 / zvariant 4 appear in Cargo.lock only through an optional keyring backend
-# that ILANDS does not enable, so they are never compiled. CI checks that this stays true.
+# that Atol does not enable, so they are never compiled. CI checks that this stays true.
 [advisories]
 ignore = ["RUSTSEC-2026-0724", "RUSTSEC-2026-0740", "RUSTSEC-2026-0741", "RUSTSEC-2026-0752"]

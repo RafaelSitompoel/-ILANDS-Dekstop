@@ -1,8 +1,8 @@
-# ILANDS
+# Atol
 
 Dynamic Island untuk desktop. Tauri 2 + Rust di backend, Vue 3 + TypeScript di antarmuka.
 
-![ILANDS memutar musik](docs/images/island-music.png)
+![Atol memutar musik](docs/images/island-music.png)
 
 ## Menjalankan dari sumber
 

@@ -16,9 +16,10 @@ onUnmounted(() => observer?.disconnect());
     <div class="isle" :class="{ open }">
       <div class="inner">
         <template v-if="kind === 'music'">
-          <div class="flex gap-3 items-center"><div class="art" /><div class="flex-1"><b>Senja di Toba</b><div class="dim">Lagu contoh</div></div><span class="accent">▮▮▮</span></div>
+          <div class="flex justify-between text-xs"><span class="dim">Musik</span><b>16.40 <span class="accent">▮▮▮</span></b></div>
+          <div class="flex gap-3 items-center"><div class="art" /><div class="flex-1"><b>Senja di Toba</b><div class="dim">Lagu contoh</div></div><span class="dim">⇄</span></div>
           <div class="line"><i style="width: 62%" /></div>
-          <div class="flex justify-between text-xl px-2"><span class="dim">⇄</span><span>⏮</span><span>⏸</span><span>⏭</span><span class="dim">≡</span></div>
+          <div class="flex justify-between text-xl px-2"><span class="dim">≡</span><span>⏮</span><span>⏸</span><span>⏭</span><span class="dim">🔊</span></div>
         </template>
         <template v-else-if="kind === 'lyrics'">
           <p class="dim">baris sebelumnya memudar</p>

@@ -1,0 +1,62 @@
+// Windows smoke test: start the real app, click the gear in the island and make sure
+// the Settings window renders content (it once opened as a blank white window).
+// Usage: node tests/integration/windows-settings.mjs path\to\ilands.exe
+import { spawn } from "node:child_process";
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+
+const port = 9222;
+const app = spawn(process.argv[2], [], {
+  env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
+  stdio: "inherit",
+});
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function until(what, fn, timeout = 60_000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const value = await fn().catch(() => null);
+    if (value) return value;
+    await sleep(500);
+  }
+  throw new Error(`timed out waiting for ${what}`);
+}
+
+// A hung main thread would otherwise stall the job instead of failing it.
+const watchdog = setTimeout(() => {
+  console.log("::error::Windows smoke test hung");
+  app.kill();
+  process.exit(1);
+}, 150_000);
+
+try {
+  const browser = await until("the webview", () => chromium.connectOverCDP(`http://127.0.0.1:${port}`));
+  const pages = () => browser.contexts().flatMap((c) => c.pages());
+  const island = await until("the island", async () => pages().find((p) => !p.url().includes("view=settings")));
+  const errors = [];
+  island.on("pageerror", (e) => errors.push(e.message));
+
+  await island.locator(".island button").first().click();
+  await island.getByTitle("Pengaturan").click();
+  console.log("ok: clicked the gear");
+
+  const settings = await until("the settings window", async () => pages().find((p) => p.url().includes("view=settings")), 20_000);
+  await settings.getByRole("heading", { name: "Umum" }).waitFor({ timeout: 20_000 });
+  assert.equal(await settings.locator("aside button").count(), 16);
+  await settings.getByRole("button", { name: "Tampilan" }).click();
+  await settings.getByRole("heading", { name: "Tampilan" }).waitFor({ timeout: 5_000 });
+  console.log("::notice::Windows: Settings window renders all 16 categories");
+
+  // The main thread must still be responsive after creating the window.
+  await island.getByTitle("Ciutkan").click();
+  await island.getByTitle("Ciutkan").waitFor({ state: "detached", timeout: 10_000 });
+  assert.deepEqual(errors, []);
+  console.log("PASS");
+} catch (error) {
+  console.log(`::error::Windows smoke test failed: ${String(error.message).split("\n")[0]}`);
+  process.exitCode = 1;
+} finally {
+  clearTimeout(watchdog);
+  app.kill();
+  process.exit(process.exitCode ?? 0);
+}

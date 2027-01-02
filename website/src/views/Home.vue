@@ -31,16 +31,16 @@ const faq = [
   ["Apakah perlu Spotify Premium?", "Tidak untuk pemutar di komputer yang sama. Premium diperlukan untuk mengontrol perangkat lain lewat Spotify Web API."],
   ["Mengapa lagu saya tidak ada liriknya?", "Lirik berasal dari basis data komunitas LRCLIB atau file Anda. Spotify tidak menyediakan lirik lewat API publik."],
   ["Mengapa Windows atau macOS memberi peringatan saat memasang?", "Rilis yang belum ditandatangani sertifikat berbayar memicu SmartScreen atau Gatekeeper. Cocokkan checksum sebelum melanjutkan."],
-  ["Apakah berjalan di Wayland?", "ILANDS memakai XWayland agar bisa menempel di atas layar. Tanpa XWayland, posisi ditentukan oleh compositor."],
+  ["Apakah berjalan di Wayland?", "Atol memakai XWayland agar bisa menempel di atas layar. Tanpa XWayland, posisi ditentukan oleh compositor."],
 ];
 </script>
 
 <template>
   <section id="home" class="text-center !pt-20">
-    <p class="accent font-semibold mb-4">ILANDS {{ latest?.tag_name }}</p>
+    <p class="accent font-semibold mb-4">Atol {{ latest?.tag_name }}</p>
     <h1 class="headline">Bagian atas layar,<br />kini hidup.</h1>
     <p class="mt-6 mb-8 opacity-70 max-w-xl mx-auto text-lg">Musik, lirik, catatan, widget, dan notifikasi di satu notch kecil. Untuk Windows, macOS, dan Linux.</p>
-    <a class="btn" href="#download">Unduh ILANDS</a>
+    <a class="btn" href="#download">Unduh Atol</a>
   </section>
 
   <section aria-label="Pratinjau" class="flex flex-col gap-14">
@@ -82,12 +82,12 @@ const faq = [
   <section id="documentation"><h2>Panduan instalasi</h2>
     <div class="glass p-5 text-sm flex flex-col gap-2">
       <p><b>Windows:</b> jalankan file .exe. Tidak perlu hak administrator.</p>
-      <p><b>macOS:</b> buka .dmg lalu seret ILANDS ke Applications.</p>
+      <p><b>macOS:</b> buka .dmg lalu seret Atol ke Applications.</p>
       <p><b>Ubuntu/Debian:</b> <code>sudo apt install ./ILANDS_*.deb</code></p>
       <p><b>Fedora:</b> <code>sudo dnf install ./ILANDS-*.rpm</code></p>
-      <p><b>Arch:</b> <code>sudo pacman -U ilands-*.pkg.tar.zst</code></p>
-      <p><b>AppImage:</b> <code>chmod +x ILANDS*.AppImage && ./ILANDS*.AppImage</code></p>
-      <p><b>Flatpak:</b> <code>flatpak install --user ILANDS.flatpak</code></p>
+      <p><b>Arch:</b> <code>sudo pacman -U atol-*.pkg.tar.zst</code></p>
+      <p><b>AppImage:</b> <code>chmod +x Atol*.AppImage && ./ILANDS*.AppImage</code></p>
+      <p><b>Flatpak:</b> <code>flatpak install --user Atol.flatpak</code></p>
       <a class="underline" :href="`https://github.com/${REPO}/tree/main/docs`">Dokumentasi lengkap</a>
     </div>
   </section>

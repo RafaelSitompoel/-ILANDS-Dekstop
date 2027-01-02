@@ -2,7 +2,7 @@
 
 | Fitur | Keterbatasan |
 |---|---|
-| Notifikasi aplikasi lain | Hanya Linux (D-Bus). Windows mensyaratkan aplikasi berpaket MSIX; macOS tidak menyediakan API. Di ketiga sistem, ILANDS bisa mengirim dan menampilkan notifikasinya sendiri. |
+| Notifikasi aplikasi lain | Hanya Linux (D-Bus). Windows mensyaratkan aplikasi berpaket MSIX; macOS tidak menyediakan API. Di ketiga sistem, Atol bisa mengirim dan menampilkan notifikasinya sendiri. |
 | Media | macOS hanya Spotify dan Music (lewat AppleScript). |
 | Blur kaca | Blur desktop asli hanya macOS bentuk kapsul. Sistem lain memakai transparansi dan gradasi. Linux tanpa compositor menampilkan latar hitam di sekitar island. |
 | Wayland | Dijalankan lewat XWayland agar bisa diposisikan. Pintasan global bisa tidak bekerja. |

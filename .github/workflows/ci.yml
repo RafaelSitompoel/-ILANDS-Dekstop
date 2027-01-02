@@ -48,6 +48,20 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: integration-screenshots, path: shots }
+  windows-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm ci && npm run build
+      - run: cargo build --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
+      - run: npm install --no-save playwright-core@1.55.0
+      - run: node tests/integration/windows-settings.mjs src-tauri/target/debug/ilands.exe
   website:
     runs-on: ubuntu-latest
     steps:

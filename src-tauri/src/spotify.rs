@@ -132,7 +132,7 @@ impl Session {
             let mut buf = vec![0u8; 4096];
             let n = socket.read(&mut buf).await.map_err(|e| e.to_string())?;
             let result = parse_callback(&String::from_utf8_lossy(&buf[..n]), &state);
-            let body = if result.is_ok() { "ILANDS connected. You can close this tab." } else { "Login failed." };
+            let body = if result.is_ok() { "Atol connected. You can close this tab." } else { "Login failed." };
             let reply = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                 body.len()

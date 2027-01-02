@@ -109,12 +109,12 @@ async function reset() {
       </template>
 
       <template v-if="active === 'Tentang'">
-        <p><b>ILANDS {{ version }}</b><br />Dynamic Island untuk desktop. Lisensi MIT.</p>
+        <p><b>Atol {{ version }}</b><br />Dynamic Island untuk desktop. Lisensi MIT.</p>
         <p style="color: var(--muted)">Lirik: LRCLIB. Cuaca: Open-Meteo. Tidak berafiliasi dengan Apple atau Spotify.</p>
         <div class="flex gap-2">
           <button class="chip" @click="openUrl('https://github.com/RafaelSitompoel/-ILANDS-Dekstop')">GitHub</button>
           <button class="chip" @click="reset">{{ confirmReset ? "Klik lagi untuk reset" : "Reset pengaturan" }}</button>
-          <button class="chip" @click="api.quit()">Keluar dari ILANDS</button>
+          <button class="chip" @click="api.quit()">Keluar dari Atol</button>
         </div>
       </template>
 

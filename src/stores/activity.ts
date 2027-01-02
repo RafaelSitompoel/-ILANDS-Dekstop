@@ -60,7 +60,7 @@ export const useActivity = defineStore("activity", {
     },
     /** Also raise a native OS notification, for things the user must not miss. */
     async alert(title: string, body: string) {
-      this.push("ILANDS", title, body);
+      this.push("Atol", title, body);
       if (!useSettings().value?.notificationsEnabled) return;
       const ok = (await isPermissionGranted()) || (await requestPermission()) === "granted";
       if (ok) sendNotification({ title, body });

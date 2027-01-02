@@ -20,7 +20,7 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then test "$tag" = "$GITHUB_REF_NAME"; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Create a draft release
-        run: gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "ILANDS $TAG" --generate-notes
+        run: gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Atol $TAG" --generate-notes
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ steps.version.outputs.tag }}" }
 
   build:
@@ -124,7 +124,7 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           cp dl/*.deb packaging/flatpak/ilands.deb
           flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build packaging/flatpak/app.ilands.desktop.yml
-          flatpak build-bundle repo "ILANDS_${TAG#v}.flatpak" app.ilands.desktop
+          flatpak build-bundle repo "Atol_${TAG#v}.flatpak" app.ilands.desktop
           gh release upload "$TAG" *.flatpak
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ needs.create.outputs.tag }}" }
 
