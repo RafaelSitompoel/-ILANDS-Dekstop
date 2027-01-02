@@ -20,3 +20,7 @@ Ganti kunci kapan saja sebelum rilis pertama: `npx tauri signer generate -w ilan
 Tulis `[security]` di catatan draft rilis (sebelum job publish) untuk menandai update wajib.
 
 Tanpa secret kunci, installer tetap dibuat tetapi rilis itu tidak memiliki `latest.json` (tidak ada update otomatis ke versi tersebut).
+
+## Website
+
+Folder `site/` adalah hasil build website untuk Pages dari branch `main`. Setelah mengubah `website/`, jalankan `npm run site` lalu commit.

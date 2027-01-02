@@ -47,7 +47,7 @@ pub(crate) fn show_settings(app: &AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("settings") {
         return w.show().and_then(|_| w.set_focus()).map_err(|e| e.to_string());
     }
-    WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
+    WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("app.html?view=settings".into()))
         .title("ILANDS Settings")
         .inner_size(900.0, 640.0)
         .min_inner_size(640.0, 480.0)

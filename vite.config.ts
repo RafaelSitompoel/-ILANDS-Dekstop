@@ -6,5 +6,5 @@ export default defineConfig({
   plugins: [vue(), tailwind()],
   clearScreen: false,
   server: { port: 1420, strictPort: true },
-  build: { target: ["es2021", "safari14"] },
+  build: { target: ["es2021", "safari14"], rollupOptions: { input: "app.html" } },
 });
