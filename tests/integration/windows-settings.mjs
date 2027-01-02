@@ -6,10 +6,9 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
 const port = 9222;
-const app = spawn(process.argv[2], [], {
-  env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
-  stdio: "inherit",
-});
+// The binary must be built with the TAURI_CONFIG printed by debug-config.mjs.
+const app = spawn(process.argv[2], [], { stdio: "inherit" });
+app.on("exit", (code) => console.log(`app exited with code ${code}`));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function until(what, fn, timeout = 60_000) {

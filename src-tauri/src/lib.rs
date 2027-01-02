@@ -47,15 +47,19 @@ pub(crate) fn show_settings(app: &AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("settings") {
         return w.show().and_then(|_| w.set_focus()).map_err(|e| e.to_string());
     }
-    WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("app.html?view=settings".into()))
+    #[allow(unused_mut)]
+    let mut builder = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("app.html?view=settings".into()))
         .title("Atol Settings")
         .inner_size(900.0, 640.0)
         .min_inner_size(640.0, 480.0)
         // Matches the dark theme, so there is no white flash while the page loads.
-        .background_color(tauri::window::Color(8, 8, 10, 255))
-        .build()
-        .map(drop)
-        .map_err(|e| e.to_string())
+        .background_color(tauri::window::Color(8, 8, 10, 255));
+    // WebView2 requires every window of one app to use identical browser arguments.
+    #[cfg(windows)]
+    if let Some(args) = app.config().app.windows.first().and_then(|w| w.additional_browser_args.clone()) {
+        builder = builder.additional_browser_args(&args);
+    }
+    builder.build().map(drop).map_err(|e| e.to_string())
 }
 
 fn register_shortcuts(app: &AppHandle, s: &Settings) -> Result<(), String> {

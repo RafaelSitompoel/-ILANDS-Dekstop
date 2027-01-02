@@ -59,6 +59,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: src-tauri }
       - run: npm ci && npm run build
+      # Test build only: expose the webview to Playwright. Release builds never set this.
+      - run: node tests/integration/debug-config.mjs >> "$env:GITHUB_ENV"
       - run: cargo build --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol
       - run: npm install --no-save playwright-core@1.55.0
       - run: node tests/integration/windows-settings.mjs src-tauri/target/debug/ilands.exe
